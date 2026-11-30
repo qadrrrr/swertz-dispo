@@ -89,17 +89,35 @@ Deno.serve(async (req) => {
   inhalt.push({ type: "text", text: prompt });
 
   const client = new Anthropic({ apiKey });
-  try {
-    // Server-seitiger Ausweich-Mechanismus: Lehnt das Modell eine Anfrage aus
-    // Sicherheitsgründen ab, übernimmt automatisch ein passendes anderes Modell.
-    const antwort = await client.beta.messages.create({
+  const nachricht = { system: SYSTEM, messages: [{ role: "user" as const, content: inhalt }] };
+
+  // Erster Versuch mit server-seitigem Ausweich-Mechanismus (lehnt das Modell ab,
+  // übernimmt automatisch ein passendes anderes Modell). Ist diese Funktion für das
+  // Konto nicht freigeschaltet, wird ohne sie erneut versucht.
+  const mitAusweich = () =>
+    client.beta.messages.create({
       model: "claude-opus-5-5",
       max_tokens: 16000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      system: SYSTEM,
-      messages: [{ role: "user", content: inhalt }],
+      ...nachricht,
     });
+  const ohneAusweich = () =>
+    client.beta.messages.create({ model: "claude-opus-5-5", max_tokens: 16000, ...nachricht });
+
+  const genauer = (e: unknown) => {
+    const m = e instanceof Error ? e.message : String(e);
+    return m.replaceAll(apiKey, "***").replace(/\s+/g, " ").slice(0, 300);
+  };
+
+  try {
+    let antwort;
+    try {
+      antwort = await mitAusweich();
+    } catch (e) {
+      if (!(e instanceof Anthropic.BadRequestError) || /credit balance/i.test(genauer(e))) throw e;
+      antwort = await ohneAusweich();
+    }
     if (antwort.stop_reason === "refusal") {
       return fehler("refused", "Die Texterkennung hat dieses Dokument abgelehnt. Bitte manuell eintragen.", 422);
     }
@@ -109,6 +127,7 @@ Deno.serve(async (req) => {
       .join("\n");
     return json({ text, truncated: antwort.stop_reason === "max_tokens" });
   } catch (e) {
+    console.error("scan-Fehler:", genauer(e));
     if (e instanceof Anthropic.RateLimitError) {
       return fehler("rate_limited", "Gerade zu viele Anfragen – bitte gleich nochmal versuchen.", 429);
     }
@@ -116,13 +135,16 @@ Deno.serve(async (req) => {
       return fehler("not_configured", "Der Anthropic-Schlüssel ist ungültig oder gesperrt.", 503);
     }
     if (e instanceof Anthropic.BadRequestError) {
-      return fehler("bad_request", "Das Dokument konnte nicht verarbeitet werden.", 400);
+      if (/credit balance/i.test(genauer(e))) {
+        return fehler("no_credit", "Im Anthropic-Konto ist kein Guthaben. Bitte unter console.anthropic.com → Billing Guthaben aufladen.", 402);
+      }
+      return fehler("bad_request", "Das Dokument konnte nicht verarbeitet werden (" + genauer(e) + ")", 400);
     }
     if (e instanceof Anthropic.APIConnectionError || e instanceof Anthropic.InternalServerError) {
       return fehler("unavailable", "Texterkennung gerade nicht erreichbar – bitte gleich nochmal versuchen.", 503);
     }
     if (e instanceof Anthropic.APIError) {
-      return fehler("unavailable", "Texterkennung fehlgeschlagen.", 502);
+      return fehler("unavailable", "Texterkennung fehlgeschlagen (" + genauer(e) + ")", 502);
     }
     return fehler("unavailable", "Texterkennung fehlgeschlagen.", 500);
   }
