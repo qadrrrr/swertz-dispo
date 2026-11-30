@@ -625,7 +625,7 @@ function renderToday(){
   document.getElementById("legend").innerHTML=STO.map(x=>'<span><span class="dot" style="'+dotS(x.col)+';border-radius:3px"></span>'+x.name+'</span>').join("")+'<span><span class="dot" style="background:#f2b705;border:2px solid #121212"></span>LKW unterwegs (simuliert)</span>';
   drawLive();
 }
-const RM={map:null,ok:false,fertig:false,markers:{},lastFT:null};
+const RM={map:null,ok:false,fertig:false,markers:{},lastFT:null,fliegt:false,offen:false};
 function drawLive(){
   if(RM.ok){updateRealMap();return}
   const sv=document.getElementById("liveMap");sv.setAttribute("viewBox",VB);
@@ -659,7 +659,7 @@ function initRealMap(){
   if(RM.map)return;const box=document.getElementById("realMap"),mb=document.getElementById("mapBox");if(!box||!mb)return;
   if(window.__mlFehler||!window.maplibregl){if(window.__mlFehler)rmAus();return}
   mb.classList.add("real");/* erst sichtbar machen, dann Größe messen */
-  let map;try{map=new maplibregl.Map({container:box,style:RM_STIL,center:[10,30],zoom:1.1,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false,touchPitch:false,cooperativeGestures:false})}
+  let map;try{map=new maplibregl.Map({container:box,style:RM_STIL,center:[10,30],zoom:1.1,attributionControl:{compact:true},fadeDuration:0,dragRotate:false,pitchWithRotate:false,touchPitch:false,cooperativeGestures:false})}
   catch(e){rmAus();return}
   RM.map=map;
   const wache=setTimeout(()=>{if(!RM.fertig)rmAus()},12000);
@@ -681,14 +681,19 @@ function initRealMap(){
     const ziel=rmGrenzen(),ruhig=matchMedia("(prefers-reduced-motion: reduce)").matches;
     if(ruhig||cur!=="uebersicht"){map.fitBounds(ziel,{padding:rmPolster(),duration:0});return}
     const skip=document.createElement("button");skip.className="rm-skip";skip.textContent="Überspringen";
-    const ende=()=>{skip.remove();box.removeEventListener("pointerdown",abbr)};
+    const ende=()=>{RM.fliegt=false;skip.remove();box.removeEventListener("pointerdown",abbr);if(RM.offen){RM.offen=false;updateRealMap(true)}};
     const abbr=()=>{map.stop();map.fitBounds(rmGrenzen(),{padding:rmPolster(),duration:0});ende()};
     skip.onclick=ev=>{ev.stopPropagation();abbr()};document.getElementById("mapBox").appendChild(skip);box.addEventListener("pointerdown",abbr,{once:true});
-    setTimeout(()=>{map.fitBounds(ziel,{padding:rmPolster(),duration:3500,essential:true,maxZoom:10.5});map.once("moveend",ende)},350);
+    /* Erst starten, wenn die Weltkarte fertig gezeichnet ist und das Programm seine Daten geladen hat –
+       sonst rechnet der PC alles gleichzeitig und der Flug ruckelt. */
+    const weltFertig=new Promise(r=>{if(map.loaded()&&map.areTilesLoaded())r();else map.once("idle",r);setTimeout(r,4000)});
+    const datenFertig=new Promise(r=>{const t0=Date.now(),chk=()=>{if(ST.mode==="local"||ST.mode==="stale"||(ST.loaded.t&&ST.loaded.o)||Date.now()-t0>4000)r();else setTimeout(chk,150)};chk()});
+    Promise.all([weltFertig,datenFertig]).then(()=>new Promise(r=>setTimeout(r,400))).then(()=>{if(!skip.isConnected)return;
+      RM.fliegt=true;requestAnimationFrame(()=>{map.fitBounds(rmGrenzen(),{padding:rmPolster(),duration:5200,curve:1.3,essential:true,maxZoom:10.5});map.once("moveend",ende)})});
   });
 }
 function updateRealMap(init){
-  const map=RM.map;if(!RM.ok||!map)return;
+  const map=RM.map;if(!RM.ok||!map)return;if(RM.fliegt){RM.offen=true;return}
   const ts=todayT().filter(t=>fT==="all"||t.sto===fT),F=[],P2=[];
   ts.forEach(t=>{const col=t.status==="erledigt"?"#9aa0a8":ln(sto(t.sto).col),cs=routeCoords(t).map(c=>[c[1],c[0]]);
     if(cs.length>1)F.push({type:"Feature",properties:{id:t.id,col,st:t.status},geometry:{type:"LineString",coordinates:cs}});
