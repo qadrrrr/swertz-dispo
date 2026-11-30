@@ -43,6 +43,7 @@ header{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;align-items:c
 .brand{display:flex;align-items:center;gap:12px}
 .tab{background:#e3120b;color:#fff;font-weight:800;padding:6px 10px;font-size:13px;letter-spacing:.05em;border-radius:8px}
 .brand .note{font-size:13px;margin:0}
+.brand .note.gruss{font-size:15px;font-weight:600;color:var(--ink)}
 nav{display:flex;gap:4px;flex:1 1 600px;justify-content:space-between;background:color-mix(in srgb,var(--pan) 85%,transparent);padding:4px;border-radius:14px;max-width:none;margin:0;overflow-x:auto;scrollbar-width:none;border:1px solid var(--glass-b)}nav::-webkit-scrollbar{display:none}
 nav a{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 14px;min-height:44px;color:var(--ink);text-decoration:none;font-weight:500;font-size:16px;border-radius:10px;white-space:nowrap}
 nav a svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
@@ -60,7 +61,7 @@ nav a.on{background:var(--card);color:var(--blue);box-shadow:0 1px 3px rgba(16,2
 .cardhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
 /* Kennzahlen */
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 20px}
-.kpi{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--glass-b);border-radius:var(--r);box-shadow:var(--sh);padding:18px 20px;text-align:left;color:var(--ink);display:flex;flex-direction:column;gap:2px}
+.kpi{background:var(--glass);border:1px solid var(--glass-b);border-radius:var(--r);box-shadow:var(--sh);padding:18px 20px;text-align:left;color:var(--ink);display:flex;flex-direction:column;gap:2px}
 button.kpi{cursor:pointer}button.kpi:hover{box-shadow:var(--sh2)}
 .kpi b{display:block;font-size:36px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1}
 .kpi span{color:var(--ink);font-size:16px;font-weight:550}
@@ -254,7 +255,7 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
 </head>
 <body>
 <header>
-  <div class="brand"><span class="tab">SWERTZ</span><div><h1>Disposition</h1><div class="note" style="margin-top:2px">7 Standorte am Niederrhein</div></div></div>
+  <div class="brand"><span class="tab">SWERTZ</span><div><h1>Disposition</h1><div class="note" id="gruss" style="margin-top:2px">7 Standorte am Niederrhein</div></div></div>
   <nav id="nav">
     <a href="#uebersicht" data-v="uebersicht"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span class="lbl">Heute</span></a>
     <a href="#auftraege" data-v="auftraege"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 11h6M9 15h6"/></svg><span class="lbl">Aufträge</span></a>
@@ -498,7 +499,8 @@ const PRIV=["Fam. Meier","Hr. Neumann","Fr. Wagner","Fam. Özdemir","Hr. Jansen"
 const WARE=["10 Pal. Pflaster","8 Pal. Kalksandstein","40 Sack Zement","2 t Baustahlmatten","10 t Splitt","6 Pal. Dachziegel","9 Pal. Rasengitter","30 Stk. Gipskarton","4 Pal. Randsteine","60 Sack Mörtel"];
 const sto=id=>STO.find(s=>s.id===id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmt=(n,d=0)=>n.toLocaleString("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d});
+/* Zahlenformat einmal je Nachkommastellen anlegen und wiederverwenden (gleiche Ausgabe, deutlich schneller) */
+const NF={};const fmt=(n,d=0)=>(NF[d]||(NF[d]=new Intl.NumberFormat("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d}))).format(n);
 const eur=n=>fmt(n,2)+" €";
 const R=(a,b)=>{const t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 6371*2*Math.asin(Math.sqrt(x))*1.25};
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -1398,7 +1400,15 @@ function applyLogin(withToast){
 function doLogin(id){PROF.sto=id;PROF.remember=document.getElementById("lRem").checked;PROF.only=id!=="all"&&document.getElementById("lOnly").checked;lsProf();cloudProf();applyLogin(true)}
 function doLogout(){if(window.SW_CLOUD&&SW_CLOUD.aktiv){SW_CLOUD.abmelden();return}PROF.sto=null;PROF.only=false;lsProf();cloudProf();AF.sto="all";fT="all";fW="all";renderAcct();refresh();showLogin()}
 function setOnly(v){if(!myS())return;PROF.only=!!v;lsProf();cloudProf();if(!v){fT="all";fW="all";AF.sto="all"}renderAcct();refresh();toast(v?"Es werden nur noch Daten von "+stoName(myS())+" angezeigt.":"Alle Standorte werden angezeigt.")}
-function renderAcct(){
+/* Begrüßung oben links – je nach Tageszeit und Standort. Namen hier pflegen (Standort-Kürzel → Name, "all" = Zentrale). */
+const GRUSS_NAMEN={all:"Orcun",moe:"Sebastian"};
+function renderGruss(){const el=document.getElementById("gruss");if(!el)return;
+  if(!PROF.sto){el.textContent="7 Standorte am Niederrhein";el.classList.remove("gruss");return}
+  const zentrale=window.SW_CLOUD&&SW_CLOUD.aktiv&&SW_CLOUD.istZentrale?SW_CLOUD.istZentrale():PROF.sto==="all";
+  const h=new Date().getHours(),zeit=h<11?"Guten Morgen":h<17?"Guten Tag":"Guten Abend",name=GRUSS_NAMEN[zentrale?"all":PROF.sto];
+  el.textContent=zeit+(name?", "+name:"");el.classList.add("gruss")}
+setInterval(renderGruss,60000);
+function renderAcct(){renderGruss();
   const b=document.getElementById("acctName");if(!b)return;const m=myS();
   b.textContent=PROF.sto?(m?stoName(m):"Zentrale"):"Anmelden";
   document.getElementById("acctDot").style.cssText=m?dotS(sto(m).col):PROF.sto?"background:var(--blue)":"background:var(--mut)";
