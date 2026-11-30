@@ -376,8 +376,8 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
     <p class="note">Ohne TomTom rechnet der Planer mit Luftlinie × 1,25.</p>
   </div>
 
-  <div class="step" id="step6"><div class="stephead"><span class="num">6</span><div><h3>Touren freigeben</h3><p>Erst die Touren anlegen, dann zur Freigabe senden oder direkt freigeben. Die Lieferscheine hängen automatisch an der passenden Tour.</p></div></div>
-    <div class="row" style="flex-wrap:wrap;align-items:center;gap:12px"><button class="btn big" id="pTake" style="flex:none">Touren für diesen Tag anlegen</button><span class="note" id="pTakeNote" style="flex:1 1 240px;margin:0"></span></div>
+  <div class="step" id="step6"><div class="stephead"><span class="num">6</span><div><h3>Touren freigeben</h3><p>Erst die Touren anlegen, dann zur Freigabe senden oder direkt freigeben. Die Lieferscheine hängen automatisch an der passenden Tour. Nach dem Anlegen ist der Planer frei für die nächste Tour.</p></div></div>
+    <div class="row" style="flex-wrap:wrap;align-items:center;gap:12px"><button class="btn big" id="pTake" style="flex:none">Touren anlegen &amp; nächste Tour planen</button><span class="note" id="pTakeNote" style="flex:1 1 240px;margin:0"></span></div>
     <div id="pRelease" style="margin-top:16px"></div>
   </div>
 </section>
@@ -922,7 +922,7 @@ function renderRelease(){
   document.getElementById("pTakeNote").textContent=r&&r.U.length?r.U.length+" Tour(en) mit "+r.U.reduce((a,u)=>a+u.ord.length,0)+" Aufträgen werden für "+deD(pDateVal())+" angelegt.":"Keine geplanten Aufträge – zuerst Schritte 1 bis 4.";
   if(!ts.length){el.innerHTML='<p class="note" style="margin:0">Für '+esc(sto(plan.start).name)+' sind am '+esc(deD(pDateVal()))+' noch keine Touren angelegt.</p>';return}
   const open=ts.filter(t=>t.status==="geplant"||t.status==="zur Freigabe");
-  el.innerHTML='<h3 style="font-size:18px">Angelegte Touren am '+esc(deD(pDateVal()))+'</h3><div class="tablecard" style="margin-top:10px">'+ts.map(t=>'<div class="tour" style="cursor:default"><span class="bar" style="background:'+ln(sto(t.sto).col)+'"></span><span class="t1">'+esc(t.start)+' · Tour #'+t.id+' · '+esc(lkwOf(t.lkw).name)+'</span><span class="st '+(TSC[t.status]||"")+'">'+esc(t.status)+'</span><span class="t2" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">'+t.stops.length+' Stopps: '+t.stops.map(x=>esc(x.ort)).join(" → ")+'<span style="display:flex;gap:8px;flex-wrap:wrap">'+(t.status==="geplant"?'<button class="btn ghost sm" data-rel="zur Freigabe" data-ids="'+t.id+'">Zur Freigabe senden</button>':'')+(t.status==="geplant"||t.status==="zur Freigabe"?'<button class="btn sm" data-rel="freigegeben" data-ids="'+t.id+'">Freigeben</button>':'')+'<button class="btn ghost sm" data-t="'+t.id+'">Öffnen</button></span></span></div>').join("")+'</div>'+
+  el.innerHTML='<h3 style="font-size:18px">Angelegte Touren am '+esc(deD(pDateVal()))+'</h3><div class="tablecard" style="margin-top:10px">'+ts.map(t=>'<div class="tour" style="cursor:default"><span class="bar" style="background:'+ln(sto(t.sto).col)+'"></span><span class="t1">'+esc(t.start)+' · Tour #'+t.id+' · '+esc(lkwOf(t.lkw).name)+'</span><span class="st '+(TSC[t.status]||"")+'">'+esc(t.status)+'</span><span class="t2" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">'+t.stops.length+' Stopps: '+t.stops.map(x=>esc(x.ort)).join(" → ")+'<span style="display:flex;gap:8px;flex-wrap:wrap">'+(t.status==="geplant"?'<button class="btn ghost sm" data-rel="zur Freigabe" data-ids="'+t.id+'">Zur Freigabe senden</button>':'')+(t.status==="geplant"||t.status==="zur Freigabe"?'<button class="btn sm" data-rel="freigegeben" data-ids="'+t.id+'">Freigeben</button>':'')+'<button class="btn ghost sm" data-t="'+t.id+'">Öffnen</button>'+(["unterwegs","erledigt"].includes(t.status)?'':'<span class="tdelw" data-tdelw="'+t.id+'"><button class="btn ghost sm" data-tdel="'+t.id+'" style="color:var(--red)">Tour löschen</button></span>')+'</span></span></div>').join("")+'</div>'+
    (open.length>1?'<div class="row" style="margin-top:12px;flex-wrap:wrap;gap:10px"><button class="btn ghost" data-rel="zur Freigabe" data-ids="'+open.filter(t=>t.status==="geplant").map(t=>t.id).join(",")+'" style="flex:none">Alle zur Freigabe senden</button><button class="btn" data-rel="freigegeben" data-ids="'+open.map(t=>t.id).join(",")+'" style="flex:none">Alle '+open.length+' freigeben</button></div>':'');
 }
 function renderPlan(){
@@ -974,7 +974,22 @@ document.getElementById("otherSto").addEventListener("click",e=>{const a=e.targe
 document.getElementById("pStart").onchange=e=>{SEL.clear();const old="sto:"+plan.start;plan.start=e.target.value;plan.rules.forEach(r=>{if(r.ort===old)r.ort="sto:"+plan.start});const l=LKW.find(x=>x.sto===plan.start&&x.status==="aktiv")||LKW.find(x=>x.sto===plan.start);plan.lkw=l?l.id:"";if(l&&l.verbrauch)document.getElementById("kVerb").value=l.verbrauch;renderPlan()};
 document.getElementById("pDate").addEventListener("change",()=>{SEL.clear();renderPlan()});
 document.getElementById("stepper").addEventListener("click",e=>{const b=e.target.closest("[data-step]");if(b){const el=document.getElementById("step"+b.dataset.step);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})}});
-document.getElementById("pRelease").addEventListener("click",e=>{const b=e.target.closest("[data-rel]");if(!b)return;const ids=b.dataset.ids.split(",").map(Number),st=b.dataset.rel;let n=0;ids.forEach(id=>{const t=TOURS.find(x=>x.id===id);if(t&&t.status!==st&&!["unterwegs","erledigt"].includes(t.status)){t.status=st;saveTour(t);syncTourOrders(t);n++}});toast(n?n+(n===1?" Tour ":" Touren ")+(st==="freigegeben"?"freigegeben.":"zur Freigabe gesendet."):"Keine Änderung nötig.");renderPlan()});
+/* Tour löschen im Tourenplaner: Tour weg, ihre Lieferscheine werden storniert (im Tab „Aufträge“ wiederherstellbar) */
+function tourLoeschen(t){
+  let n=0;
+  t.stops.forEach(x=>{const ex=x.auftragId&&ordById(x.auftragId);
+    if(ex){SEL.delete(ex.id);if(ex.demo){delOrder(ex);n++;return}const a=ex.status;ex.status="Storniert";ex.tourId=null;ex.fix="auto";saveOrder(ex,"Tour #"+t.id+" gelöscht – Lieferschein storniert (Status "+a+" → Storniert)");n++;return}
+    const o=orderFromStop(x,t);if(o){o.status="Storniert";saveOrder(o,"Tour #"+t.id+" gelöscht – Lieferschein storniert");n++}});
+  const i=TOURS.indexOf(t);if(i>=0)TOURS.splice(i,1);delTour(t);
+  toast("Tour #"+t.id+" gelöscht"+(n?", "+n+" Lieferschein"+(n===1?"":"e")+" storniert (im Tab „Aufträge“ wiederherstellbar).":"."));
+}
+document.getElementById("pRelease").addEventListener("click",e=>{
+  const d=e.target.closest("[data-tdel]");
+  if(d){const w=d.closest("[data-tdelw]");w.innerHTML='<span style="font-size:15px;color:var(--red)">Wirklich löschen? Die Lieferscheine werden storniert.</span> <button class="btn danger sm" data-tdelok="'+d.dataset.tdel+'">Ja, löschen</button> <button class="btn ghost sm" data-tdelno="1">Abbrechen</button>';return}
+  if(e.target.closest("[data-tdelno]"))return renderPlan();
+  const ok=e.target.closest("[data-tdelok]");
+  if(ok){const t=TOURS.find(x=>x.id==ok.dataset.tdelok);if(t&&!["unterwegs","erledigt"].includes(t.status))tourLoeschen(t);else toast("Die Tour ist schon unterwegs oder erledigt und kann nicht gelöscht werden.");refresh();renderPlan();return}
+  const b=e.target.closest("[data-rel]");if(!b)return;const ids=b.dataset.ids.split(",").map(Number),st=b.dataset.rel;let n=0;ids.forEach(id=>{const t=TOURS.find(x=>x.id===id);if(t&&t.status!==st&&!["unterwegs","erledigt"].includes(t.status)){t.status=st;saveTour(t);syncTourOrders(t);n++}});toast(n?n+(n===1?" Tour ":" Touren ")+(st==="freigegeben"?"freigegeben.":"zur Freigabe gesendet."):"Keine Änderung nötig.");renderPlan()});
 document.getElementById("pLkw").onchange=e=>{plan.lkw=e.target.value;const l=lkwOf(plan.lkw);if(l.verbrauch)document.getElementById("kVerb").value=l.verbrauch;renderPlan()};
 ["kVerb","kMaut","kLohn","kSpeed","kPal1","kPalN","kStartT","kMaxH","kMaxS","kLade"].forEach(id=>document.getElementById(id).addEventListener("change",renderPlan));
 document.getElementById("kDiesel").onchange=e=>{const x=parseFloat(e.target.value);if(x>0){dz.v=x;try{localStorage.setItem("sw_diesel",x)}catch(er){}document.getElementById("dzVal").textContent=fmt(x,2)+" €"}renderPlan()};
@@ -1009,7 +1024,12 @@ document.getElementById("pTake").onclick=()=>{
   const date=document.getElementById("pDate").value||iso(tm);
   r.U.forEach(u=>{const docs=[...new Set(u.ord.map(o=>o.doc).filter(Boolean))];const t={id:tid++,date,sto:plan.start,lkw:plan.lkw,start:hhmm(u.start),status:"geplant",lade:u.L.name,ladeC:u.L.c,docs,stops:u.ord.map(stopOf)};TOURS.push(t);saveTour(t);
     u.ord.forEach(o=>{const a=o.status;o.tourId=t.id;o.status="In Tour eingeplant";o.fix="auto";SEL.delete(o.id);saveOrder(o,"In Tour #"+t.id+" ("+deD(date)+") eingeplant – Status "+a+" → In Tour eingeplant")})});
-  toast(r.U.length+" Touren für "+deDate(new Date(date+"T00:00"))+" angelegt.");renderPlan();
+  const rest=r.rest?r.rest.length:0;
+  toast((r.U.length===1?"Tour":r.U.length+" Touren")+" für "+deDate(new Date(date+"T00:00"))+" gespeichert – jetzt die nächste Tour planen."+(rest?" "+rest+" Lieferschein"+(rest===1?" passt":"e passen")+" nicht mehr hinein und "+(rest===1?"bleibt":"bleiben")+" für die nächste Tour stehen.":""));
+  /* Planer für die nächste Tour freimachen: Scan-Liste leeren, Auswahl aufheben, zu Schritt 1 */
+  SEL.clear();{const sl=document.getElementById("scanLog");if(sl)sl.innerHTML="";const pm=document.getElementById("pMsg");if(pm)pm.innerHTML=""}
+  TTS.live=null;renderPlan();
+  {const s1=document.getElementById("step1");if(s1)s1.scrollIntoView({behavior:"smooth",block:"start"})}
 };
 function toast(t,undo){const el=document.getElementById("toast");el.textContent=t;if(undo){const b=document.createElement("button");b.textContent="Rückgängig";b.onclick=()=>{el.style.display="none";undo()};el.appendChild(b)}el.style.display="flex";clearTimeout(toast.h);toast.h=setTimeout(()=>el.style.display="none",undo?6000:3000)}
 function setBadge(v,n){const a=document.querySelector('#nav a[data-v='+v+']');if(!a)return;const o=a.querySelector(".badge");if(o)o.remove();if(n){const b=document.createElement("span");b.className="badge";b.textContent=n;a.appendChild(b)}}
