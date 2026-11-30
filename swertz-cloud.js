@@ -263,10 +263,17 @@
       .map(function (k) { return JSON.stringify(k) + ":" + stabil(x[k]); }).join(",") + "}";
   }
 
+  // Aufträge und Touren: nur Aktuelles laden (Abgeschlossenes älter als 60 Tage liegt im Archiv).
+  // Gibt es die Archiv-Ansicht noch nicht (schema.sql nicht neu ausgeführt), wird alles geladen.
+  var ANSICHT = { auftraege: "auftraege_aktuell", touren: "touren_aktuell" }, ohneAnsicht = {};
   function alleZeilen(tab) {
     var seite = 1000, alle = [];
+    var quelle = ANSICHT[tab] && !ohneAnsicht[tab] ? ANSICHT[tab] : tab;
     function holen(ab) {
-      return sb.from(tab).select("id,daten").order("id").range(ab, ab + seite - 1).then(function (r) {
+      return sb.from(quelle).select("id,daten").order("id").range(ab, ab + seite - 1).then(function (r) {
+        if (r.error && quelle !== tab && /does not exist|PGRST205|42P01|schema cache/i.test((r.error.code || "") + " " + (r.error.message || ""))) {
+          ohneAnsicht[tab] = true; quelle = tab; alle = []; return holen(0);
+        }
         if (r.error) throw r.error;
         alle = alle.concat(r.data || []);
         return (r.data || []).length === seite ? holen(ab + seite) : alle;
@@ -402,6 +409,27 @@
     }
   };
 
+  /* ---------- Gemeinsamer Tour-Zähler (eindeutige Tournummern über alle Standorte) ---------- */
+  var ZAEHLER = { touren: 0 };
+  bereit.then(function () {
+    sb.from("zaehler").select("name,wert").then(function (r) { (r.data || []).forEach(function (z) { ZAEHLER[z.name] = Math.max(ZAEHLER[z.name] || 0, +z.wert || 0); }); });
+    sb.channel("dispo-zaehler").on("postgres_changes", { event: "*", schema: "public", table: "zaehler" }, function (p) {
+      if (p.new && p.new.name) ZAEHLER[p.new.name] = Math.max(ZAEHLER[p.new.name] || 0, +p.new.wert || 0);
+    }).subscribe();
+  });
+
+  /* ---------- Archivsuche (abgeschlossene Lieferscheine älter als 60 Tage) ---------- */
+  function archivSuche(text) {
+    text = String(text || "").trim().slice(0, 80);
+    if (text.length < 2) return Promise.resolve([]);
+    return bereit.then(function () {
+      return sb.rpc("archiv_suche", { p_text: text }).then(function (r) {
+        if (r.error) throw dbFehler(r.error);
+        return (r.data || []).map(function (z) { return { id: z.id, daten: z.daten }; });
+      });
+    });
+  }
+
   /* ---------- Nutzer ---------- */
   var NUTZER = {
     id: function () { return Promise.resolve(ICH.uid); },
@@ -498,6 +526,8 @@
   // Für index.html: Standort-Rechte und Abmelden
   window.SW_CLOUD = {
     aktiv: true,
+    maxTour: function () { return ZAEHLER.touren || 0; },
+    archivSuche: archivSuche,
     istZentrale: function () { return (ICH.sto || (gemerkt && gemerkt.sto)) === "all"; },
     darf: function (sto) { return ICH.sto === "all" || (!!ICH.sto && sto === ICH.sto) || (!ICH.sto && !!gemerkt && (gemerkt.sto === "all" || gemerkt.sto === sto)); },
     name: function () { return (ICH.profil && ICH.profil.name) || ICH.mail || (gemerkt && gemerkt.name) || "Ihrem Konto"; },

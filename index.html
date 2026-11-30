@@ -347,6 +347,7 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
 
 <section class="view band" id="v-auftraege">
   <div id="aHead"></div>
+  <div id="aArchiv"></div>
   <div id="aFilt"></div>
   <div id="aList" style="margin-top:16px"></div>
 </section>
@@ -1205,6 +1206,8 @@ const tm=new Date(today);tm.setDate(today.getDate()+(today.getDay()===6?2:1));do
 document.getElementById("pTake").onclick=()=>{
   const r=plan.res;if(!r||!r.U.length)return toast("Erst Lieferscheine scannen oder Aufträge eintragen.");
   const date=document.getElementById("pDate").value||iso(tm);
+  /* Eindeutige Tournummer: auch Nummern anderer Standorte und aus dem Archiv berücksichtigen */
+  tid=Math.max(tid,TOURS.reduce((m,t)=>Math.max(m,+t.id||0),0)+1,(window.SW_CLOUD&&SW_CLOUD.maxTour?SW_CLOUD.maxTour():0)+1);
   r.U.forEach(u=>{const docs=[...new Set(u.ord.map(o=>o.doc).filter(Boolean))];const t={id:tid++,date,sto:plan.start,lkw:plan.lkw,start:hhmm(u.start),status:"geplant",lade:u.L.name,ladeC:u.L.c,docs,stops:u.ord.map(stopOf)};TOURS.push(t);saveTour(t);
     u.ord.forEach(o=>{const a=o.status;o.tourId=t.id;o.status="In Tour eingeplant";o.fix="auto";SEL.delete(o.id);saveOrder(o,"In Tour #"+t.id+" ("+deD(date)+") eingeplant – Status "+a+" → In Tour eingeplant")})});
   const rest=r.rest?r.rest.length:0;
@@ -1263,6 +1266,20 @@ function renderHints(){
   el.onchange=e=>{if(e.target.id==="pDemo"){SHOWDEMO.v=e.target.checked;refresh()}};
 }
 
+/* ===== Archiv: abgeschlossene Lieferscheine älter als 60 Tage (nur mit Datenbank-Anmeldung) ===== */
+{const box=document.getElementById("aArchiv");
+ if(box&&window.SW_CLOUD&&SW_CLOUD.aktiv&&SW_CLOUD.archivSuche){
+  box.innerHTML='<details class="card cardpad archiv" style="margin:0 0 16px"><summary style="cursor:pointer;font-weight:650;font-size:17px">🗄 Archiv durchsuchen <span class="note" style="display:inline;font-weight:400">– zugestellte und stornierte Lieferscheine, die älter als 60 Tage sind</span></summary>'+
+   '<div class="row" style="margin-top:12px;flex-wrap:wrap;gap:10px"><input id="arQ" type="search" placeholder="Kunde, Lieferschein-Nr., Adresse oder Baustelle" style="flex:1 1 320px" autocomplete="off"><button class="btn" id="arGo" style="flex:none">Im Archiv suchen</button></div><div id="arErg" style="margin-top:10px"></div></details>';
+  const erg=document.getElementById("arErg"),q=document.getElementById("arQ");let FUND=[];
+  const suchen=async()=>{const t=q.value.trim();if(t.length<2){erg.innerHTML='<p class="note">Bitte mindestens 2 Zeichen eingeben.</p>';return}
+    erg.innerHTML='<p class="note">Wird gesucht …</p>';
+    try{FUND=await SW_CLOUD.archivSuche(t)}catch(e){erg.innerHTML='<p class="note" style="color:var(--red)">Archivsuche nicht möglich'+(e&&e.message?': '+esc(e.message):'')+'</p>';return}
+    erg.innerHTML=FUND.length?'<div class="tablecard"><table><thead><tr><th>Lieferschein</th><th>Kunde</th><th>Adresse</th><th>Lieferdatum</th><th>Status</th><th></th></tr></thead><tbody>'+FUND.map((z,i)=>{const d=z.daten||{};return '<tr><td>'+esc(d.nr||("A-"+Number(d.id).toString(36).toUpperCase()))+'</td><td>'+esc(d.kunde||"–")+'</td><td>'+esc(d.adresse||d.ort||"")+'</td><td>'+esc(deD(d.lieferdatum)||"–")+'</td><td>'+stPill(d.status)+'</td><td><button class="btn ghost sm" data-ar="'+i+'">Öffnen</button></td></tr>'}).join("")+'</tbody></table></div><p class="note">'+FUND.length+(FUND.length===50?" Treffer (die neuesten 50 – Suche genauer eingrenzen)":" Treffer")+'</p>':'<p class="note">Im Archiv nichts gefunden.</p>'};
+  document.getElementById("arGo").onclick=suchen;q.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();suchen()}});
+  erg.addEventListener("click",e=>{const b=e.target.closest("[data-ar]");if(!b)return;const z=FUND[+b.dataset.ar];if(!z)return;
+    let o=ALL.find(x=>"o"+x.id===z.id);if(!o){o=normOrder(liveOrder(z.daten));ALL.push(o)}openOrder(o.id)});
+ }}
 /* ===== Tourenzettel für den Fahrer (Drucken oder „Als PDF speichern“) ===== */
 let QRLIB=null;
 function qrLaden(){if(window.qrcode)return Promise.resolve(window.qrcode);if(QRLIB)return QRLIB;

@@ -148,6 +148,13 @@ Wie mit den Lieferscheinen weiter verfahren wird, klären Sie noch. Der geschüt
 - **E-Mails (Einladung, Passwort vergessen):** Supabase verschickt von sich aus nur wenige E-Mails pro Stunde. Für den Betrieb mit allen Standorten sollte die IT einen eigenen E-Mail-Versand eintragen: **„Authentication“** → **„Emails“** → **„SMTP Settings“**.
 - **Sicherungen:** Mit dem Pro-Tarif sichert Supabase die Datenbank täglich und hebt die Sicherungen 7 Tage auf („Database“ → „Backups“).
 
+## Aktualisierung der Datenbank (bei neuen Funktionen)
+
+Manche Neuerungen brauchen eine Ergänzung in der Datenbank, zum Beispiel das **Archiv** und der **gemeinsame Tour-Zähler**. Dann gilt:
+1. In Supabase links **„SQL Editor“** → **„New query“** öffnen.
+2. Den aktuellen Inhalt von [`supabase/schema.sql`](../supabase/schema.sql) hineinkopieren und auf **„Run“** klicken. Das ist gefahrlos: Bestehende Daten bleiben erhalten.
+3. Danach optional den Zugriffstest ausführen. Am Ende muss „ALLE TESTS BESTANDEN“ stehen.
+
 ## Übersicht der Dateien
 
 | Datei | Wofür |

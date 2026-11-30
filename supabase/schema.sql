@@ -273,6 +273,26 @@ begin
   return coalesce(ok, false);
 end $$;
 
+-- Gemeinsamer Tour-Zähler: Jede neue Tour bekommt eine Nummer, die es an keinem Standort
+-- (auch nicht im Archiv) schon gibt. Enthält nur die höchste vergebene Nummer.
+create table if not exists public.zaehler (
+  name text primary key,
+  wert bigint not null default 0
+);
+insert into public.zaehler (name, wert)
+values ('touren', coalesce((select max(public.nummer(id)) from public.touren), 0))
+on conflict (name) do update set wert = greatest(public.zaehler.wert, excluded.wert);
+
+create or replace function public.zaehler_touren()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update public.zaehler set wert = greatest(wert, coalesce(public.nummer(new.id), 0)) where name = 'touren';
+  return new;
+end $$;
+drop trigger if exists zaehler_hoch on public.touren;
+create trigger zaehler_hoch after insert on public.touren
+  for each row execute function public.zaehler_touren();
+
 -- ---------------------------------------------------------------------
 -- 4. Zugriffsregeln (Row Level Security)
 -- ---------------------------------------------------------------------
@@ -284,6 +304,7 @@ alter table public.auftraege   enable row level security;
 alter table public.touren      enable row level security;
 alter table public.vorschlaege enable row level security;
 alter table public.sperren     enable row level security;
+alter table public.zaehler     enable row level security;
 
 -- Nicht angemeldete Besucher bekommen gar nichts.
 revoke all on public.standorte, public.profile, public.fahrzeuge, public.baustellen,
@@ -297,6 +318,9 @@ grant select, insert, update, delete on public.fahrzeuge, public.baustellen,
       public.auftraege, public.touren, public.vorschlaege to authenticated;
 revoke insert, update, delete on public.sperren from authenticated;
 grant select on public.sperren to authenticated;
+revoke all on public.zaehler from anon;
+revoke insert, update, delete on public.zaehler from authenticated;
+grant select on public.zaehler to authenticated;
 grant execute on function public.sperre_holen(text, text, integer, jsonb) to authenticated;
 revoke execute on function public.sperre_holen(text, text, integer, jsonb) from anon, public;
 
@@ -392,13 +416,59 @@ create policy loeschen on public.vorschlaege for delete to authenticated using (
 drop policy if exists lesen on public.sperren;
 create policy lesen on public.sperren for select to authenticated using (true);
 
+-- Tour-Zähler: alle Angemeldeten dürfen die höchste Nummer lesen (keine Daten)
+drop policy if exists lesen on public.zaehler;
+create policy lesen on public.zaehler for select to authenticated using (true);
+
+-- ---------------------------------------------------------------------
+-- Archiv: Abgeschlossenes (zugestellt/storniert bzw. erledigt), das seit über 60 Tagen
+-- ruht, wird beim Öffnen nicht mehr geladen. NICHTS wird gelöscht – alles bleibt
+-- in den Tabellen und ist über die Archivsuche auffindbar. Die Ansichten prüfen
+-- die Zugriffsregeln wie die Tabellen selbst (security_invoker).
+-- ---------------------------------------------------------------------
+create or replace function public.archiviert(p_tabelle text, p_daten jsonb, p_geaendert timestamptz)
+returns boolean language sql stable as $$
+  select case p_tabelle
+    when 'auftraege' then
+      coalesce(p_daten->>'status', '') in ('Zugestellt', 'Storniert')
+      and p_geaendert < now() - interval '60 days'
+      and coalesce(nullif(p_daten->>'lieferdatum', ''), '0000-00-00') < to_char(current_date - 60, 'YYYY-MM-DD')
+    when 'touren' then
+      coalesce(p_daten->>'status', '') = 'erledigt'
+      and p_geaendert < now() - interval '60 days'
+      and coalesce(nullif(p_daten->>'date', ''), '0000-00-00') < to_char(current_date - 60, 'YYYY-MM-DD')
+    else false end
+$$;
+
+create or replace view public.auftraege_aktuell with (security_invoker = true) as
+  select * from public.auftraege a where not public.archiviert('auftraege', a.daten, a.updated_at);
+create or replace view public.touren_aktuell with (security_invoker = true) as
+  select * from public.touren t where not public.archiviert('touren', t.daten, t.updated_at);
+revoke all on public.auftraege_aktuell, public.touren_aktuell from anon;
+grant select on public.auftraege_aktuell, public.touren_aktuell to authenticated;
+
+-- Archivsuche: Kunde, Lieferschein-Nr., Adresse, Ort oder Baustelle (höchstens 50 Treffer)
+create or replace function public.archiv_suche(p_text text)
+returns setof public.auftraege language sql stable security invoker set search_path = public as $$
+  select a.* from public.auftraege a
+   where public.archiviert('auftraege', a.daten, a.updated_at)
+     and length(trim(coalesce(p_text, ''))) >= 2
+     and concat_ws(' ', a.daten->>'kunde', a.daten->>'nr', a.daten->>'adresse', a.daten->>'ort',
+                   a.daten->>'ortName', a.daten->>'bsName')
+         ilike '%' || replace(replace(replace(trim(p_text), '\', '\\'), '%', '\%'), '_', '\_') || '%'
+   order by coalesce(a.daten->>'lieferdatum', '') desc, a.updated_at desc
+   limit 50
+$$;
+revoke execute on function public.archiv_suche(text) from anon, public;
+grant execute on function public.archiv_suche(text) to authenticated;
+
 -- ---------------------------------------------------------------------
 -- 5. Live-Aktualisierung (andere Nutzer sehen Änderungen sofort)
 -- ---------------------------------------------------------------------
 do $$
 declare t text;
 begin
-  foreach t in array array['fahrzeuge','baustellen','auftraege','touren','vorschlaege','sperren'] loop
+  foreach t in array array['fahrzeuge','baustellen','auftraege','touren','vorschlaege','sperren','zaehler'] loop
     if not exists (select 1 from pg_publication_tables
                     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);

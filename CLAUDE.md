@@ -62,6 +62,8 @@ Plan:
 - Dateien: `/_blob/<pfad>` wird vom Service Worker `sw-blob.js` mit der Anmeldung aus dem privaten Bucket geholt (Seite muss im Wurzelverzeichnis der Domain liegen).
 - Edge Functions `scan` (Anthropic, Secret `ANTHROPIC_API_KEY`) und `tomtom` (Secret `TOMTOM_API_KEY`) liefern dieselben Formate wie bisher in Claude.
 - Begrüßung oben links: Namen je Standort in `index.html` → `GRUSS_NAMEN` (`all` = Zentrale = Orcun, `moe` = Sebastian; weitere Namen liefert Qadr nach).
+- Archiv: Ansichten `auftraege_aktuell`/`touren_aktuell` (security_invoker) blenden Abgeschlossenes älter als 60 Tage aus; Suche über RPC `archiv_suche`; nichts wird gelöscht. Fehlt die Ansicht, lädt `swertz-cloud.js` die ganze Tabelle.
+- Tournummern: gemeinsamer Zähler `zaehler` (Trigger auf `touren`), im Programm `SW_CLOUD.maxTour()` – verhindert doppelte Nummern zwischen Standorten.
 - Offen: Lieferscheine (Klärung durch Qadr), Export der Altdaten aus dem Claude-Artefakt.
 
 ## Arbeitsweise
