@@ -278,7 +278,10 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
 .dash{grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr)}
 .dunten{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:20px;align-items:start}
 .realmap{display:none;width:100%;height:clamp(420px,62vh,640px);background:var(--land)}
-.mapbox.real .realmap{display:block}.mapbox.real #liveMap{display:none}
+.mapbox.real .realmap{display:block}.mapbox.real>svg{display:none}
+.planreal{height:clamp(380px,58vh,600px)}
+.pm-stopp{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);color:#fff;font:700 12px/24px Inter,-apple-system,sans-serif;text-align:center;cursor:default}
+.pm-werk{display:flex;align-items:center;gap:6px;font:600 13px/1.2 Inter,-apple-system,sans-serif;color:var(--ink)}.pm-werk b{width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:16px solid var(--ink)}.pm-werk span{background:color-mix(in srgb,var(--card) 88%,transparent);padding:2px 7px;border-radius:7px;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .realmap .maplibregl-ctrl-group{border-radius:12px;box-shadow:var(--sh)}
 .rm-sto{display:flex;align-items:center;gap:7px;cursor:pointer;font:600 14px/1.2 Inter,-apple-system,sans-serif;color:var(--ink)}
 .rm-sto i{width:18px;height:18px;border-radius:5px;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);flex:none}
@@ -425,7 +428,7 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
 
   <div class="step" id="step5"><div class="stephead"><span class="num">5</span><div><h3>Planung kontrollieren</h3><p>Karte, Tagesablauf mit Uhrzeiten und die Route in Google Maps.</p></div></div>
     <div class="cols2" style="align-items:start">
-      <div class="mapbox"><svg id="planMap" role="img" aria-label="Karte der geplanten Touren"></svg><div class="legend" id="planLegend"></div></div>
+      <div class="mapbox" id="planBox"><div id="planReal" class="realmap planreal" aria-label="Karte der geplanten Touren"></div><svg id="planMap" role="img" aria-label="Karte der geplanten Touren"></svg><div class="legend" id="planLegend"></div></div>
       <div><div class="tablecard scroll"><table id="pTable"></table></div><div id="pGm" style="margin-top:12px"></div></div>
     </div>
     <div id="pLeft"></div>
@@ -692,7 +695,53 @@ function updateRealMap(init){
   const lg=document.getElementById("legend");if(lg)lg.innerHTML='<span>— durchgezogen: unterwegs</span><span>- - gestrichelt: geplant</span><span style="opacity:.6">grau: erledigt</span><span>Linie oder Punkt anklicken öffnet die Tour</span>';
   if(!init&&RM.lastFT!==fT){RM.lastFT=fT;try{map.fitBounds(rmGrenzen(),{padding:rmPolster(),duration:700,maxZoom:11})}catch(e){}}
 }
-window.__mlLaden=initRealMap;if(window.__mlBereit||window.__mlFehler)setTimeout(initRealMap,0);
+window.__mlLaden=()=>{initRealMap();if(cur==="tourenplaner")initPlanMap()};
+/* ===== Echte Karte im Tourenplaner (gleiche Karte wie auf der Übersicht) =====
+   Zeigt die geplanten Touren farbig, nummerierte Stopps, Ladestellen (▲) und Leerfahrten (gestrichelt).
+   Ohne Kartenbibliothek bleibt die bisherige Planer-Karte. */
+const PM={map:null,ok:false,teile:[],sig:"",letztes:null};
+function initPlanMap(){
+  if(PM.map||window.__mlFehler||!window.maplibregl)return;const box=document.getElementById("planReal"),pb=document.getElementById("planBox");if(!box||!pb)return;
+  pb.classList.add("real");
+  let map;try{map=new maplibregl.Map({container:box,style:RM_STIL,bounds:[[Math.min(...STO.map(x=>x.c[1])),Math.min(...STO.map(x=>x.c[0]))],[Math.max(...STO.map(x=>x.c[1])),Math.max(...STO.map(x=>x.c[0]))]],fitBoundsOptions:{padding:50},attributionControl:{compact:true},fadeDuration:0,dragRotate:false,pitchWithRotate:false,touchPitch:false})}
+  catch(e){pb.classList.remove("real");return}
+  PM.map=map;
+  const wache=setTimeout(()=>{if(!PM.ok){pb.classList.remove("real");try{map.remove()}catch(e){}PM.map=null;PM.kaputt=true}},12000);
+  try{map.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right")}catch(e){}
+  map.on("load",()=>{clearTimeout(wache);PM.ok=true;try{map.resize()}catch(e){}
+    map.addSource("pm-linien",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
+    map.addLayer({id:"pm-leer",type:"line",source:"pm-linien",filter:["==",["get","art"],"leer"],layout:{"line-join":"round","line-cap":"round"},paint:{"line-color":"#8a8f98","line-width":3,"line-dasharray":[2,1.6],"line-opacity":0.8}});
+    map.addLayer({id:"pm-tour",type:"line",source:"pm-linien",filter:["==",["get","art"],"tour"],layout:{"line-join":"round","line-cap":"round"},paint:{"line-color":["get","col"],"line-width":5,"line-opacity":0.9}});
+    STO.forEach(x=>{const el=document.createElement("div");el.className="rm-sto";el.innerHTML='<i style="background:'+x.col+(/^#f{6}$/i.test(x.col)?';border-color:#9aa0a8':'')+'"></i><span>'+esc(x.name)+'</span>';el.title="Standort "+x.name+" – "+x.adr;
+      new maplibregl.Marker({element:el,anchor:"left",offset:[-9,0]}).setLngLat([x.c[1],x.c[0]]).addTo(map)});
+    PM.sig="";if(PM.letztes)updatePlanMap(PM.letztes)});
+}
+function updatePlanMap(r){
+  PM.letztes=r;if(PM.kaputt)return;
+  if(!PM.map){if(cur==="tourenplaner"&&window.maplibregl)initPlanMap();return}
+  if(!PM.ok)return;const map=PM.map;
+  const home=sto(plan.start).c,F=[],ll=c=>[c[1],c[0]];
+  PM.teile.forEach(m=>m.remove());PM.teile=[];
+  let pos=home;const pkt=[home];
+  (r&&r.U||[]).forEach((u,i)=>{const col=UCOL[i%UCOL.length];
+    F.push({type:"Feature",properties:{art:"leer"},geometry:{type:"LineString",coordinates:[ll(pos),ll(u.L.c)]}});
+    F.push({type:"Feature",properties:{art:"tour",col},geometry:{type:"LineString",coordinates:[u.L.c,...u.ord.map(o=>o.c)].map(ll)}});
+    pkt.push(u.L.c);
+    u.ord.forEach((o,j)=>{pkt.push(o.c);const el=document.createElement("div");el.className="pm-stopp";el.style.background=col;el.textContent=u.k+"."+(j+1);el.title=(o.kunde||"")+(o.adresse?" · "+o.adresse:"");
+      PM.teile.push(new maplibregl.Marker({element:el}).setLngLat(ll(o.c)).addTo(map))});
+    pos=u.ord.length?u.ord[u.ord.length-1].c:u.L.c});
+  if(r&&r.U&&r.U.length)F.push({type:"Feature",properties:{art:"leer"},geometry:{type:"LineString",coordinates:[ll(pos),ll(home)]}});
+  [...new Set((r&&r.U||[]).map(u=>u.L.id))].map(lade).filter(x=>!x.id.startsWith("sto:")).forEach(L=>{const el=document.createElement("div");el.className="pm-werk";el.innerHTML='<b></b><span>'+esc(L.name)+'</span>';
+    PM.teile.push(new maplibregl.Marker({element:el,anchor:"left",offset:[-9,0]}).setLngLat(ll(L.c)).addTo(map))});
+  try{map.getSource("pm-linien").setData({type:"FeatureCollection",features:F})}catch(e){}
+  /* Ausschnitt nur anpassen, wenn sich die Planung geändert hat – nicht bei jeder Eingabe */
+  const sig=plan.start+"|"+pkt.map(c=>c.join(",")).join(";");
+  if(sig!==PM.sig){PM.sig=sig;const pts=r&&r.U&&r.U.length?pkt:STO.map(x=>x.c);
+    const la=pts.map(c=>c[0]),lo=pts.map(c=>c[1]);let b=[[Math.min(...lo),Math.min(...la)],[Math.max(...lo),Math.max(...la)]];
+    if(b[1][0]-b[0][0]<0.08){b[0][0]-=0.06;b[1][0]+=0.06}if(b[1][1]-b[0][1]<0.05){b[0][1]-=0.04;b[1][1]+=0.04}
+    try{map.fitBounds(b,{padding:60,duration:0,maxZoom:11.5})}catch(e){}}
+}
+if(window.__mlBereit||window.__mlFehler)setTimeout(initRealMap,0);
 /* ===== Suchleiste: Aufträge/Lieferscheine, Touren, Baustellen ===== */
 {const inp=document.getElementById("gSuche"),box=document.getElementById("gTreffer");let T=[],sel=0;
  const nz=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ß/g,"ss");
@@ -1058,7 +1107,7 @@ function renderPlan(){
   document.getElementById("pLkw").innerHTML=LKW.filter(x=>x.sto===plan.start).map(x=>'<option value="'+x.id+'"'+(x.id===plan.lkw?" selected":"")+(x.status&&x.status!=="aktiv"?" disabled":"")+'>'+esc(x.name)+' ('+fmt(lkwCap(x),1)+' t) – '+esc(x.fahrer)+(x.status&&x.status!=="aktiv"?" · "+esc(x.status):"")+'</option>').join("");
   const sv=document.getElementById("planMap");sv.setAttribute("viewBox",VB);
   const r=planDay(true);plan.res=r;orderTable(r);
-  if(!r.U.length){document.getElementById("pRes").innerHTML='<div><b>–</b><span>Erst Lieferscheine scannen</span></div><div><b>–</b><span>km</span></div><div><b>–</b><span>Touren</span></div>';["pSave","pTable","pLeft","planLegend"].forEach(i=>document.getElementById(i).innerHTML="");sv.innerHTML=baseMap()+stoMarks();renderLive();renderStepper(r);renderRelease();return}
+  if(!r.U.length){document.getElementById("pRes").innerHTML='<div><b>–</b><span>Erst Lieferscheine scannen</span></div><div><b>–</b><span>km</span></div><div><b>–</b><span>Touren</span></div>';["pSave","pTable","pLeft","planLegend"].forEach(i=>document.getElementById(i).innerHTML="");sv.innerHTML=baseMap()+stoMarks();try{updatePlanMap(r)}catch(e){}renderLive();renderStepper(r);renderRelease();return}
   const b=planDay(false);
   document.getElementById("pRes").innerHTML='<div><b>'+eur(r.total)+'</b><span>Tageskosten · '+eur(r.diesel)+' Diesel</span></div><div><b>'+fmt(r.km)+' km</b><span>davon '+fmt(r.leer)+' km leer · '+fmt(r.liter)+' l</span></div><div><b>'+r.U.length+(r.U.length===1?' Tour':' Touren')+'</b><span>'+hhmm(r.t0)+'–'+hhmm(r.back.t)+' · '+fmt(r.std,1)+' Std.</span></div>';
   const done=b.U.reduce((a,u)=>a+u.ord.length,0),done2=r.U.reduce((a,u)=>a+u.ord.length,0);
@@ -1079,7 +1128,7 @@ function renderPlan(){
   {const [xa,ya]=P(pos),[xb,yb]=P(home);s+='<line x1="'+xa+'" y1="'+ya+'" x2="'+xb+'" y2="'+yb+'" stroke="var(--mut)" stroke-width="'+4*f+'" stroke-dasharray="'+10*f+' '+8*f+'"/>'}
   const usedL=[...new Set(r.U.map(u=>u.L.id))].map(lade).filter(x=>!x.id.startsWith("sto:"));
   usedL.forEach(L=>{const [x,y]=P(L.c);s+='<path d="M'+x+' '+(y-18*f)+' L'+(x+16*f)+' '+(y+12*f)+' L'+(x-16*f)+' '+(y+12*f)+'Z" fill="var(--ink)" stroke="var(--bg)" stroke-width="'+3*f+'"/><text x="'+x+'" y="'+(y+34*f)+'" text-anchor="middle" font-size="'+18*f+'" font-weight="600" fill="var(--ink)" paint-order="stroke" stroke="var(--land)" stroke-width="'+6*f+'">'+esc(L.name)+'</text>'});
-  sv.innerHTML=s+stoMarks(f)+marks;
+  sv.innerHTML=s+stoMarks(f)+marks;try{updatePlanMap(r)}catch(e){}
   document.getElementById("planLegend").innerHTML=r.U.map((u,i)=>'<span><span class="dot" style="background:'+UCOL[i%UCOL.length]+'"></span>Tour '+u.k+' · '+fmt(u.w,1)+'/'+u.cap+' t</span>').join("")+'<span>▲ Werk · - - Leerfahrt</span>';
   let h='<thead><tr><th>Zeit</th><th>Was</th><th class="r">km</th></tr></thead><tbody><tr><td class="r" style="text-align:left">'+hhmm(r.t0)+'</td><td>Abfahrt Standort '+sto(plan.start).name+', '+esc(sto(plan.start).adr)+'</td><td></td></tr>';
   r.U.forEach((u,i)=>{h+='<tr><td colspan="3" style="border-left:6px solid '+UCOL[i%UCOL.length]+';font-weight:700;background:var(--pan2)">Tour '+u.k+(u.manual?' (manuell)':'')+' · '+u.ord.length+' Stopps · '+fmt(u.w,1)+' t von '+u.cap+' t <span style="float:right">'+gbtn(gmaps([ladePt(u.L),...u.ord.map(o=>o.adresse||o.c)]),'In Google Maps')+'</span></td></tr>'+u.ev.map(e=>'<tr><td class="r" style="text-align:left">'+hhmm(e.t)+'</td><td>'+esc(e.txt)+(e.o?bsVm(e.o):"")+(e.o&&e.o.zeit?' <span class="note">('+esc(e.o.zeit)+')</span>':'')+(e.late?' <b style="color:var(--red)">zu spät</b>':'')+(e.wait>4?' <span class="note">· wartet '+Math.round(e.wait)+' Min.</span>':'')+(e.o?' <span class="note" style="display:inline">· '+palOf(e.o)+' Pal., '+Math.round(e.ab)+' Min. Abladen</span>':'')+'</td><td class="r">'+fmt(e.km,1)+'</td></tr>').join("")});
@@ -1733,7 +1782,7 @@ document.getElementById("weeks").addEventListener("click",e=>{const b=e.target.c
 
 /* Navigation */
 let cur="uebersicht";
-function route(){window.scrollTo(0,0);const h=location.hash.slice(1);cur=["uebersicht","auftraege","wochenplan","tourenplaner","fuhrpark","vorschlaege"].includes(h)?h:"uebersicht";document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+cur));document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===cur));refresh();if(cur==="uebersicht"&&RM.map)setTimeout(()=>{try{RM.map.resize()}catch(e){}},30)}
+function route(){window.scrollTo(0,0);const h=location.hash.slice(1);cur=["uebersicht","auftraege","wochenplan","tourenplaner","fuhrpark","vorschlaege"].includes(h)?h:"uebersicht";document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+cur));document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===cur));refresh();if(cur==="uebersicht"&&RM.map)setTimeout(()=>{try{RM.map.resize()}catch(e){}},30);if(cur==="tourenplaner"&&PM.map)setTimeout(()=>{try{PM.map.resize()}catch(e){}},30)}
 function refresh(){try{enforceMine()}catch(e){}try{renderHints()}catch(e){}if(cur==="vorschlaege")renderVS();else try{vsBadge()}catch(e){}if(cur==="uebersicht")renderToday();if(cur==="wochenplan")renderWeeks();if(cur==="tourenplaner")renderPlan();if(cur==="fuhrpark")renderFleet();if(cur==="auftraege")renderOrders();else{const n=ALL.filter(o=>o.status==="In Prüfung"&&(SHOWDEMO.v||!o.demo)).length;setBadge("auftraege",n)}storeNote()}
 window.addEventListener("hashchange",route);
 showDiesel();document.getElementById("dzVal").textContent=fmt(dz.v,2)+" €";renderAcct();if(PROF.sto)applyLogin(false);route();
