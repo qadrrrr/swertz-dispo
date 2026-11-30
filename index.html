@@ -43,6 +43,7 @@ header{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;align-items:c
 .brand{display:flex;align-items:center;gap:12px}
 .tab{background:#e3120b;color:#fff;font-weight:800;padding:6px 10px;font-size:13px;letter-spacing:.05em;border-radius:8px}
 .brand .note{font-size:13px;margin:0}
+.brand .note.gruss{font-size:15px;font-weight:600;color:var(--ink)}
 nav{display:flex;gap:4px;flex:1 1 600px;justify-content:space-between;background:color-mix(in srgb,var(--pan) 85%,transparent);padding:4px;border-radius:14px;max-width:none;margin:0;overflow-x:auto;scrollbar-width:none;border:1px solid var(--glass-b)}nav::-webkit-scrollbar{display:none}
 nav a{flex:1 0 auto;display:flex;align-items:center;justify-content:center;gap:7px;padding:8px 14px;min-height:44px;color:var(--ink);text-decoration:none;font-weight:500;font-size:16px;border-radius:10px;white-space:nowrap}
 nav a svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;opacity:.8}
@@ -254,7 +255,7 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
 </head>
 <body>
 <header>
-  <div class="brand"><span class="tab">SWERTZ</span><div><h1>Disposition</h1><div class="note" style="margin-top:2px">7 Standorte am Niederrhein</div></div></div>
+  <div class="brand"><span class="tab">SWERTZ</span><div><h1>Disposition</h1><div class="note" id="gruss" style="margin-top:2px">7 Standorte am Niederrhein</div></div></div>
   <nav id="nav">
     <a href="#uebersicht" data-v="uebersicht"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span class="lbl">Heute</span></a>
     <a href="#auftraege" data-v="auftraege"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 11h6M9 15h6"/></svg><span class="lbl">Aufträge</span></a>
@@ -1399,7 +1400,15 @@ function applyLogin(withToast){
 function doLogin(id){PROF.sto=id;PROF.remember=document.getElementById("lRem").checked;PROF.only=id!=="all"&&document.getElementById("lOnly").checked;lsProf();cloudProf();applyLogin(true)}
 function doLogout(){if(window.SW_CLOUD&&SW_CLOUD.aktiv){SW_CLOUD.abmelden();return}PROF.sto=null;PROF.only=false;lsProf();cloudProf();AF.sto="all";fT="all";fW="all";renderAcct();refresh();showLogin()}
 function setOnly(v){if(!myS())return;PROF.only=!!v;lsProf();cloudProf();if(!v){fT="all";fW="all";AF.sto="all"}renderAcct();refresh();toast(v?"Es werden nur noch Daten von "+stoName(myS())+" angezeigt.":"Alle Standorte werden angezeigt.")}
-function renderAcct(){
+/* Begrüßung oben links – je nach Tageszeit und Standort. Namen hier pflegen (Standort-Kürzel → Name, "all" = Zentrale). */
+const GRUSS_NAMEN={all:"Orcun",moe:"Sebastian"};
+function renderGruss(){const el=document.getElementById("gruss");if(!el)return;
+  if(!PROF.sto){el.textContent="7 Standorte am Niederrhein";el.classList.remove("gruss");return}
+  const zentrale=window.SW_CLOUD&&SW_CLOUD.aktiv&&SW_CLOUD.istZentrale?SW_CLOUD.istZentrale():PROF.sto==="all";
+  const h=new Date().getHours(),zeit=h<11?"Guten Morgen":h<17?"Guten Tag":"Guten Abend",name=GRUSS_NAMEN[zentrale?"all":PROF.sto];
+  el.textContent=zeit+(name?", "+name:"");el.classList.add("gruss")}
+setInterval(renderGruss,60000);
+function renderAcct(){renderGruss();
   const b=document.getElementById("acctName");if(!b)return;const m=myS();
   b.textContent=PROF.sto?(m?stoName(m):"Zentrale"):"Anmelden";
   document.getElementById("acctDot").style.cssText=m?dotS(sto(m).col):PROF.sto?"background:var(--blue)":"background:var(--mut)";

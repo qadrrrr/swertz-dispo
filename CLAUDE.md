@@ -61,6 +61,7 @@ Plan:
 - `swertz-cloud.js` stellt `window.claude.use(...)` mit Supabase dahinter bereit (nur wenn `cloud-config.js` ausgefüllt und nicht in Claude). Die Programmlogik in `index.html` bleibt dadurch unverändert; dort nur: Skripte im `<head>`, Abmelden über `SW_CLOUD`, Standortwahl auf erlaubte Standorte begrenzt.
 - Dateien: `/_blob/<pfad>` wird vom Service Worker `sw-blob.js` mit der Anmeldung aus dem privaten Bucket geholt (Seite muss im Wurzelverzeichnis der Domain liegen).
 - Edge Functions `scan` (Anthropic, Secret `ANTHROPIC_API_KEY`) und `tomtom` (Secret `TOMTOM_API_KEY`) liefern dieselben Formate wie bisher in Claude.
+- Begrüßung oben links: Namen je Standort in `index.html` → `GRUSS_NAMEN` (`all` = Zentrale = Orcun, `moe` = Sebastian; weitere Namen liefert Qadr nach).
 - Offen: Lieferscheine (Klärung durch Qadr), Export der Altdaten aus dem Claude-Artefakt.
 
 ## Arbeitsweise

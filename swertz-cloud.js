@@ -498,6 +498,7 @@
   // Für index.html: Standort-Rechte und Abmelden
   window.SW_CLOUD = {
     aktiv: true,
+    istZentrale: function () { return (ICH.sto || (gemerkt && gemerkt.sto)) === "all"; },
     darf: function (sto) { return ICH.sto === "all" || (!!ICH.sto && sto === ICH.sto) || (!ICH.sto && !!gemerkt && (gemerkt.sto === "all" || gemerkt.sto === sto)); },
     name: function () { return (ICH.profil && ICH.profil.name) || ICH.mail || (gemerkt && gemerkt.name) || "Ihrem Konto"; },
     abmelden: abmelden,
