@@ -177,6 +177,40 @@ set local role authenticated;
 select test.als('00000000-0000-0000-0000-00000000000c');
 select test.ok(public.sperre_holen('o1', 'goch', 90000, '{"by":"goch"}'), 'Nach Ablauf bekommt Goch die Sperre');
 
+-- ---------------- Tour-Zähler ----------------
+select test.als('00000000-0000-0000-0000-00000000000c');
+select test.ok((select wert from public.zaehler where name = 'touren') >= 6, 'Goch sieht die höchste Tournummer aller Standorte (für neue, eindeutige Nummern)');
+select test.verboten($$update public.zaehler set wert = 0$$, 'Niemand kann den Tour-Zähler zurücksetzen');
+
+-- ---------------- Archiv ----------------
+reset role;
+alter table public.auftraege disable trigger vorbereiten;
+insert into public.auftraege (id, sto, ursprung, daten, updated_at) values
+  ('o900', 'moe', 'moe', '{"id":900,"sto":"moe","ursprung":"moe","kunde":"Altkunde Moers","nr":"LS-ALT-1","status":"Zugestellt","lieferdatum":"2025-01-10"}', now() - interval '200 days'),
+  ('o901', 'moe', 'moe', '{"id":901,"sto":"moe","ursprung":"moe","kunde":"Altkunde offen","status":"Neu","lieferdatum":"2025-01-10"}', now() - interval '200 days'),
+  ('o902', 'goc', 'goc', '{"id":902,"sto":"goc","ursprung":"goc","kunde":"Altkunde Goch","nr":"LS-ALT-2","status":"Storniert","lieferdatum":"2025-02-01"}', now() - interval '200 days');
+alter table public.auftraege enable trigger vorbereiten;
+set local role authenticated;
+select test.als('00000000-0000-0000-0000-00000000000b');
+select test.ok((select count(*) from public.auftraege_aktuell where id = 'o900') = 0, 'Archiv: alter zugestellter Auftrag wird nicht mehr mitgeladen');
+select test.ok((select count(*) from public.auftraege_aktuell where id = 'o901') = 1, 'Archiv: alter, aber noch offener Auftrag bleibt sichtbar');
+select test.ok((select count(*) from public.auftraege_aktuell where id = 'o1') = 1, 'Archiv: aktuelle Aufträge bleiben sichtbar');
+select test.ok((select count(*) from public.auftraege where id = 'o900') = 1, 'Archiv: nichts gelöscht – der Auftrag ist weiter vorhanden');
+select test.ok((select count(*) from public.archiv_suche('altkunde')) = 1, 'Archivsuche findet den eigenen alten Lieferschein');
+select test.ok((select count(*) from public.archiv_suche('LS-ALT-1')) = 1, 'Archivsuche nach Lieferschein-Nr.');
+select test.ok((select count(*) from public.archiv_suche('%')) = 0, 'Archivsuche: Platzhalterzeichen werden als Text behandelt');
+select test.ok((select count(*) from public.archiv_suche('LS-ALT-2')) = 0, 'Archivsuche: Moers findet keine Goch-Lieferscheine');
+select test.als('00000000-0000-0000-0000-00000000000a');
+select test.ok((select count(*) from public.archiv_suche('altkunde')) = 2, 'Archivsuche: Zentrale findet alle Standorte');
+select test.ok((select count(*) from public.touren_aktuell) = (select count(*) from public.touren), 'Touren: aktuelle Touren vollständig in der Ansicht');
+reset role;
+set local role anon;
+select test.als(null);
+select test.verboten($$select * from public.auftraege_aktuell$$, 'Nicht angemeldete Besucher sehen die Ansicht nicht');
+select test.verboten($$select * from public.archiv_suche('alt')$$, 'Nicht angemeldete Besucher können nicht im Archiv suchen');
+reset role;
+set local role authenticated;
+
 -- ---------------- Nicht angemeldet ----------------
 reset role;
 set local role anon;
