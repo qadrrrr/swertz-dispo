@@ -251,6 +251,18 @@
   /* ---------- Datenbank im Stil des bisherigen Claude-Speichers ---------- */
   var TABELLEN = { fahrzeuge: 1, baustellen: 1, auftraege: 1, touren: 1, vorschlaege: 1, sperren: 1 };
 
+  // Zuletzt bekannter Stand je Tabelle. Damit wird das Programm nur benachrichtigt, wenn sich
+  // wirklich etwas geändert hat – nicht bei der Rückmeldung der eigenen Speicherung.
+  var STAND = {};
+  function stand(tab) { return STAND[tab] || (STAND[tab] = new Map()); }
+  // Vergleich unabhängig von der Reihenfolge der Felder (die Datenbank sortiert sie um)
+  function stabil(x) {
+    if (x === null || typeof x !== "object") return JSON.stringify(x === undefined ? null : x);
+    if (Array.isArray(x)) return "[" + x.map(stabil).join(",") + "]";
+    return "{" + Object.keys(x).filter(function (k) { return x[k] !== undefined; }).sort()
+      .map(function (k) { return JSON.stringify(k) + ":" + stabil(x[k]); }).join(",") + "}";
+  }
+
   function alleZeilen(tab) {
     var seite = 1000, alle = [];
     function holen(ab) {
@@ -286,14 +298,15 @@
         if (tab === "sperren") return Promise.reject(fehler("invalid_argument", "Sperren nur über acquire."));
         var daten = sauber(body);
         // Erst ändern; gibt es den Eintrag noch nicht, neu anlegen.
+        var merken = function () { stand(tab).set(id, { id: id, daten: daten, sig: stabil(daten) }); };
         return sb.from(tab).update({ daten: daten }).eq("id", id).select("id").then(function (r) {
           if (r.error) throw dbFehler(r.error);
-          if (r.data && r.data.length) return;
-          return sb.from(tab).insert({ id: id, daten: daten }).then(function (r2) { if (r2.error) throw dbFehler(r2.error); });
+          if (r.data && r.data.length) return merken();
+          return sb.from(tab).insert({ id: id, daten: daten }).then(function (r2) { if (r2.error) throw dbFehler(r2.error); merken(); });
         });
       },
       delete: function () {
-        return sb.from(tab).delete().eq("id", id).then(function (r) { if (r.error) throw dbFehler(r.error); });
+        return sb.from(tab).delete().eq("id", id).then(function (r) { if (r.error) throw dbFehler(r.error); stand(tab).delete(id); });
       },
       acquire: function (o) {
         o = o || {};
@@ -306,12 +319,22 @@
   var kanalNr = 0;
   function beobachten(tab, weiter, fehlerFn) {
     if (!TABELLEN[tab]) { if (fehlerFn) fehlerFn(fehler("invalid_argument", "Unbekannte Sammlung: " + tab)); return function () {}; }
-    var zeilen = new Map(), ersterLauf = true, aktiv = true, laeuft = null;
-    var melden = function () { if (aktiv) weiter(schnappschuss(Array.from(zeilen.values()))); };
+    var zeilen = stand(tab), ersterLauf = true, aktiv = true, laeuft = null, uhrMelden = null;
+    var sofort = function () { uhrMelden = null; if (aktiv) weiter(schnappschuss(Array.from(zeilen.values()))); };
+    // Mehrere Änderungen kurz hintereinander (z. B. 5 Lieferscheine) → nur einmal neu zeichnen
+    var melden = function () { if (!uhrMelden) uhrMelden = setTimeout(sofort, 60); };
     var neuLaden = function () {
       if (laeuft) return laeuft;
       laeuft = alleZeilen(tab).then(function (alle) {
-        zeilen.clear(); alle.forEach(function (z) { zeilen.set(z.id, z); }); ersterLauf = false; melden();
+        var neu = new Map(), anders = ersterLauf || alle.length !== zeilen.size;
+        alle.forEach(function (z) {
+          var sig = stabil(z.daten), alt = zeilen.get(z.id);
+          if (!alt || alt.sig !== sig) anders = true;
+          neu.set(z.id, { id: z.id, daten: z.daten, sig: sig });
+        });
+        zeilen.clear(); neu.forEach(function (v, k) { zeilen.set(k, v); });
+        var erst = ersterLauf; ersterLauf = false;
+        if (erst) sofort(); else if (anders) melden();
       }, function (e) {
         if (ersterLauf && fehlerFn) fehlerFn(dbFehler(e));
       }).then(function () { laeuft = null; });
@@ -319,8 +342,14 @@
     };
     var kanal = sb.channel("dispo-" + tab + "-" + (++kanalNr))
       .on("postgres_changes", { event: "*", schema: "public", table: tab }, function (p) {
-        if (p.eventType === "DELETE") { if (p.old && p.old.id != null) zeilen.delete(p.old.id); }
-        else if (p.new && p.new.id != null) zeilen.set(p.new.id, { id: p.new.id, daten: p.new.daten });
+        if (p.eventType === "DELETE") {
+          if (!p.old || p.old.id == null || !zeilen.has(p.old.id)) return;   // schon bekannt (eigene Löschung)
+          zeilen.delete(p.old.id);
+        } else if (p.new && p.new.id != null) {
+          var sig = stabil(p.new.daten), alt = zeilen.get(p.new.id);
+          if (alt && alt.sig === sig) return;                                  // Rückmeldung der eigenen Speicherung
+          zeilen.set(p.new.id, { id: p.new.id, daten: p.new.daten, sig: sig });
+        } else return;
         melden();
       })
       .subscribe(function (status) {
@@ -334,7 +363,7 @@
     document.addEventListener("visibilitychange", sicht);
     window.addEventListener("online", neuLaden);
     return function () {
-      aktiv = false; clearInterval(uhr);
+      aktiv = false; clearInterval(uhr); if (uhrMelden) clearTimeout(uhrMelden);
       document.removeEventListener("visibilitychange", sicht); window.removeEventListener("online", neuLaden);
       sb.removeChannel(kanal);
     };

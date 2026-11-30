@@ -60,7 +60,7 @@ nav a.on{background:var(--card);color:var(--blue);box-shadow:0 1px 3px rgba(16,2
 .cardhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
 /* Kennzahlen */
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:0 0 20px}
-.kpi{background:var(--glass);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--glass-b);border-radius:var(--r);box-shadow:var(--sh);padding:18px 20px;text-align:left;color:var(--ink);display:flex;flex-direction:column;gap:2px}
+.kpi{background:var(--glass);border:1px solid var(--glass-b);border-radius:var(--r);box-shadow:var(--sh);padding:18px 20px;text-align:left;color:var(--ink);display:flex;flex-direction:column;gap:2px}
 button.kpi{cursor:pointer}button.kpi:hover{box-shadow:var(--sh2)}
 .kpi b{display:block;font-size:36px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.1}
 .kpi span{color:var(--ink);font-size:16px;font-weight:550}
@@ -498,7 +498,8 @@ const PRIV=["Fam. Meier","Hr. Neumann","Fr. Wagner","Fam. Özdemir","Hr. Jansen"
 const WARE=["10 Pal. Pflaster","8 Pal. Kalksandstein","40 Sack Zement","2 t Baustahlmatten","10 t Splitt","6 Pal. Dachziegel","9 Pal. Rasengitter","30 Stk. Gipskarton","4 Pal. Randsteine","60 Sack Mörtel"];
 const sto=id=>STO.find(s=>s.id===id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const fmt=(n,d=0)=>n.toLocaleString("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d});
+/* Zahlenformat einmal je Nachkommastellen anlegen und wiederverwenden (gleiche Ausgabe, deutlich schneller) */
+const NF={};const fmt=(n,d=0)=>(NF[d]||(NF[d]=new Intl.NumberFormat("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d}))).format(n);
 const eur=n=>fmt(n,2)+" €";
 const R=(a,b)=>{const t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 6371*2*Math.asin(Math.sqrt(x))*1.25};
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
