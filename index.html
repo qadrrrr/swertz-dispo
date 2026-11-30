@@ -800,14 +800,14 @@ function openTour(id){
   if(onClose){const f=onClose;onClose=null;f()}md.oninput=md.onchange=null;const t=TOURS.find(x=>x.id==id);if(!t)return;const s=sto(t.sto),l=lkwOf(t.lkw);
   const km=routeCoords(t).reduce((a,c,i,arr)=>i?a+R(arr[i-1],c):0,0);
   md.innerHTML='<div class="mhead"><div><p class="note" style="margin:0">Tour #'+t.id+' · '+deDate(new Date(t.date+"T00:00"))+' · Standort '+s.name+'</p><h2>'+esc(l.name)+'</h2><p style="margin:4px 0 0">Fahrer: '+esc(l.fahrer)+' · Abfahrt '+t.start+' · ca. '+fmt(km)+' km'+(t.lade?' · Laden: '+esc(t.lade):'')+'</p></div><button class="btn ghost sm" id="mClose" style="flex:none">Schließen ✕</button></div>'+
-  '<div style="margin-top:12px">'+gbtn(gmaps([t.ladeC?(t.lade&&t.lade.startsWith("Standort ")?sto(t.sto).adr:t.ladeC):sto(t.sto).adr,...t.stops.map(x=>x.adresse||x.c),...(t.ladeC?[]:[sto(t.sto).adr])]),"Route in Google Maps")+'</div><label for="mStatus">Status</label><select id="mStatus" style="max-width:220px">'+["geplant","zur Freigabe","freigegeben","unterwegs","erledigt"].map(x=>'<option'+(x===t.status?" selected":"")+'>'+x+'</option>').join("")+'</select>'+(t.status!=="erledigt"&&t.status!=="unterwegs"?'<div class="row" style="align-items:end;flex-wrap:wrap;margin-top:4px"><div style="max-width:220px"><label for="mMove">Tour verschieben auf</label><input type="date" id="mMove" value="'+t.date+'" min="'+iso(today)+'"></div><button class="btn ghost" id="mMoveGo" style="flex:none">Verschieben</button></div>':'')+
+  '<div style="margin-top:12px">'+gbtn(gmaps([t.ladeC?(t.lade&&t.lade.startsWith("Standort ")?sto(t.sto).adr:t.ladeC):sto(t.sto).adr,...t.stops.map(x=>x.adresse||x.c),...(t.ladeC?[]:[sto(t.sto).adr])]),"Route in Google Maps")+' <button class="btn ghost sm" id="mPrint" style="margin-left:6px">🖨 Tourenzettel drucken / PDF</button></div><label for="mStatus">Status</label><select id="mStatus" style="max-width:220px">'+["geplant","zur Freigabe","freigegeben","unterwegs","erledigt"].map(x=>'<option'+(x===t.status?" selected":"")+'>'+x+'</option>').join("")+'</select>'+(t.status!=="erledigt"&&t.status!=="unterwegs"?'<div class="row" style="align-items:end;flex-wrap:wrap;margin-top:4px"><div style="max-width:220px"><label for="mMove">Tour verschieben auf</label><input type="date" id="mMove" value="'+t.date+'" min="'+iso(today)+'"></div><button class="btn ghost" id="mMoveGo" style="flex:none">Verschieben</button></div>':'')+
   '<h3 style="margin-top:20px">Lieferstopps</h3><div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Kunde</th><th>Adresse</th><th>Ware</th><th></th></tr></thead><tbody>'+t.stops.map((x,i)=>{const ao=x.auftragId&&ordById(x.auftragId);return '<tr><td>'+(i+1)+'</td><td>'+esc(x.kunde)+(ao?'<br><a href="#" data-ao="'+ao.id+'" style="color:var(--blue);font-size:13px">'+esc(ao.nr||aid(ao))+'</a> '+stPill(ao.status):'')+'</td><td>'+esc(x.adresse)+(ao?bsVm(ao):'')+(x.hinweis?'<br><span class="note">'+esc(x.hinweis)+'</span>':'')+'</td><td>'+(x.wareLang?'<details><summary style="cursor:pointer">'+esc(x.ware)+' <span class="note" style="display:inline">›</span></summary><div class="note" style="white-space:pre-line">'+esc(x.wareLang)+'</div></details>':esc(x.ware))+'</td><td>'+(t.status!=="erledigt"?'<button class="chip" data-rs="'+i+'" style="min-height:36px;padding:4px 10px">Aus Tour nehmen</button>':'')+'</td></tr>'}).join("")+'</tbody></table></div>'+
   (t.status!=="erledigt"&&plan.orders.some(o=>o.c&&plannable(o))?'<label for="mAddO">Offenen Lieferschein zu dieser Tour hinzufügen</label><div class="row"><select id="mAddO">'+plan.orders.filter(o=>o.c&&plannable(o)).map(o=>'<option value="'+o.id+'">'+esc((o.nr?o.nr+" · ":"")+o.kunde+" · "+o.adresse+(o.gew?" · "+fmt(+o.gew,1)+" t":""))+'</option>').join("")+'</select><button class="btn" id="mAddGo" style="flex:none">Hinzufügen</button></div>':'')+
   '<div id="tExtra"></div><h3 style="margin-top:22px">Lieferscheine &amp; Dokumente</h3><div class="drop" id="drop"><p style="margin:0 0 10px">PDF oder Foto hierher ziehen oder</p><label class="btn" style="display:inline-flex;align-items:center;margin:0;cursor:pointer">Datei auswählen<input type="file" id="mFile" multiple accept="image/*,application/pdf" style="display:none"></label></div><div class="docs" id="mDocs"></div><p class="note">'+(ST.assets?"Dateien werden dauerhaft gespeichert.":"Dateien bleiben hier nur bis zum Neuladen der Seite.")+'</p><div id="tDelWrap" style="margin-top:18px;border-top:1px solid var(--rule);padding-top:14px"><button class="btn danger" id="tDel">Tour löschen</button></div>';
   const rd=()=>{document.getElementById("mDocs").innerHTML=t.docs.length?t.docs.map((d,i)=>'<div class="doc">'+(d.url?(d.img?'<a href="'+esc(d.url)+'" target="_blank" rel="noopener"><img src="'+esc(d.url)+'" alt="'+esc(d.name)+'"></a>':'<a class="ph" href="'+esc(d.url)+'" target="_blank" rel="noopener" style="color:var(--blue);text-decoration:none">'+esc(d.ext)+' öffnen</a>'):'<div class="ph" style="font-size:12px;font-weight:500;text-align:center;padding:6px">Datei nicht mehr verfügbar</div>')+esc(d.name)+'<br><span class="note">'+fmt(d.size/1024)+' KB</span><br><button class="chip" data-del="'+i+'" style="margin-top:6px;min-height:36px;padding:4px 10px">Entfernen</button></div>').join(""):'<p class="note">Noch keine Dokumente angehängt.</p>'};
   const add=async files=>{const fs=[...files];if(!fs.length)return;document.getElementById("mDocs").insertAdjacentHTML("afterbegin",'<p class="note" id="upl">Wird hochgeladen …</p>');for(const f of fs)t.docs.push(await storeFile(f));saveTour(t);rd();refresh()};
   rd();tourExtra(t);ov.classList.add("show");
-  document.getElementById("mClose").onclick=close;
+  document.getElementById("mClose").onclick=close;{const pb=document.getElementById("mPrint");if(pb)pb.onclick=()=>tourZettel(t)}
   {const mg=document.getElementById("mMoveGo");if(mg)mg.onclick=()=>{const d=document.getElementById("mMove").value;if(!d||d===t.date)return;moveTour(t,d);openTour(t.id)}}
   document.getElementById("mStatus").onchange=e=>{t.status=e.target.value;saveTour(t);syncTourOrders(t);refresh();openTour(t.id)};
   document.getElementById("mFile").onchange=e=>add(e.target.files);
@@ -1096,7 +1096,7 @@ function renderRelease(){
   document.getElementById("pTakeNote").textContent=r&&r.U.length?r.U.length+" Tour(en) mit "+r.U.reduce((a,u)=>a+u.ord.length,0)+" Aufträgen werden für "+deD(pDateVal())+" angelegt.":"Keine geplanten Aufträge – zuerst Schritte 1 bis 4.";
   if(!ts.length){el.innerHTML='<p class="note" style="margin:0">Für '+esc(sto(plan.start).name)+' sind am '+esc(deD(pDateVal()))+' noch keine Touren angelegt.</p>';return}
   const open=ts.filter(t=>t.status==="geplant"||t.status==="zur Freigabe");
-  el.innerHTML='<h3 style="font-size:18px">Angelegte Touren am '+esc(deD(pDateVal()))+'</h3><div class="tablecard" style="margin-top:10px">'+ts.map(t=>'<div class="tour" style="cursor:default"><span class="bar" style="background:'+ln(sto(t.sto).col)+'"></span><span class="t1">'+esc(t.start)+' · Tour #'+t.id+' · '+esc(lkwOf(t.lkw).name)+'</span><span class="st '+(TSC[t.status]||"")+'">'+esc(t.status)+'</span><span class="t2" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">'+t.stops.length+' Stopps: '+t.stops.map(x=>esc(x.ort)).join(" → ")+'<span style="display:flex;gap:8px;flex-wrap:wrap">'+(t.status==="geplant"?'<button class="btn ghost sm" data-rel="zur Freigabe" data-ids="'+t.id+'">Zur Freigabe senden</button>':'')+(t.status==="geplant"||t.status==="zur Freigabe"?'<button class="btn sm" data-rel="freigegeben" data-ids="'+t.id+'">Freigeben</button>':'')+'<button class="btn ghost sm" data-t="'+t.id+'">Öffnen</button>'+(["unterwegs","erledigt"].includes(t.status)?'':'<span class="tdelw" data-tdelw="'+t.id+'"><button class="btn ghost sm" data-tdel="'+t.id+'" style="color:var(--red)">Tour löschen</button></span>')+'</span></span></div>').join("")+'</div>'+
+  el.innerHTML='<h3 style="font-size:18px">Angelegte Touren am '+esc(deD(pDateVal()))+'</h3><div class="tablecard" style="margin-top:10px">'+ts.map(t=>'<div class="tour" style="cursor:default"><span class="bar" style="background:'+ln(sto(t.sto).col)+'"></span><span class="t1">'+esc(t.start)+' · Tour #'+t.id+' · '+esc(lkwOf(t.lkw).name)+'</span><span class="st '+(TSC[t.status]||"")+'">'+esc(t.status)+'</span><span class="t2" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">'+t.stops.length+' Stopps: '+t.stops.map(x=>esc(x.ort)).join(" → ")+'<span style="display:flex;gap:8px;flex-wrap:wrap">'+(t.status==="geplant"?'<button class="btn ghost sm" data-rel="zur Freigabe" data-ids="'+t.id+'">Zur Freigabe senden</button>':'')+(t.status==="geplant"||t.status==="zur Freigabe"?'<button class="btn sm" data-rel="freigegeben" data-ids="'+t.id+'">Freigeben</button>':'')+'<button class="btn ghost sm" data-t="'+t.id+'">Öffnen</button><button class="btn ghost sm" data-tprint="'+t.id+'" title="Tourenzettel für den Fahrer drucken oder als PDF speichern">🖨 Tourenzettel</button>'+(["unterwegs","erledigt"].includes(t.status)?'':'<span class="tdelw" data-tdelw="'+t.id+'"><button class="btn ghost sm" data-tdel="'+t.id+'" style="color:var(--red)">Tour löschen</button></span>')+'</span></span></div>').join("")+'</div>'+
    (open.length>1?'<div class="row" style="margin-top:12px;flex-wrap:wrap;gap:10px"><button class="btn ghost" data-rel="zur Freigabe" data-ids="'+open.filter(t=>t.status==="geplant").map(t=>t.id).join(",")+'" style="flex:none">Alle zur Freigabe senden</button><button class="btn" data-rel="freigegeben" data-ids="'+open.map(t=>t.id).join(",")+'" style="flex:none">Alle '+open.length+' freigeben</button></div>':'');
 }
 function renderPlan(){
@@ -1158,6 +1158,7 @@ function tourLoeschen(t){
   toast("Tour #"+t.id+" gelöscht"+(n?", "+n+" Lieferschein"+(n===1?"":"e")+" storniert (im Tab „Aufträge“ wiederherstellbar).":"."));
 }
 document.getElementById("pRelease").addEventListener("click",e=>{
+  const tp=e.target.closest("[data-tprint]");if(tp){const t=TOURS.find(x=>x.id==tp.dataset.tprint);if(t)tourZettel(t);return}
   const d=e.target.closest("[data-tdel]");
   if(d){const w=d.closest("[data-tdelw]");w.innerHTML='<span style="font-size:15px;color:var(--red)">Wirklich löschen? Die Lieferscheine werden storniert.</span> <button class="btn danger sm" data-tdelok="'+d.dataset.tdel+'">Ja, löschen</button> <button class="btn ghost sm" data-tdelno="1">Abbrechen</button>';return}
   if(e.target.closest("[data-tdelno]"))return renderPlan();
@@ -1260,6 +1261,49 @@ function renderHints(){
   el.onclick=e=>{const hp=e.target.closest("[data-hprop]");if(hp){const h=H[+hp.dataset.hprop];if(h&&h.o)proposeDlg({type:"auftrag",ids:[h.o.id],from:h.o.sto,to:h.to,text:String(h.txt).replace(/<[^>]+>/g,"")});return}
     if(e.target.id==="simDel"){ALL.filter(o=>o.demo).forEach(delOrder);toast("Demo-Aufträge entfernt.");renderPlan()}};
   el.onchange=e=>{if(e.target.id==="pDemo"){SHOWDEMO.v=e.target.checked;refresh()}};
+}
+
+/* ===== Tourenzettel für den Fahrer (Drucken oder „Als PDF speichern“) ===== */
+let QRLIB=null;
+function qrLaden(){if(window.qrcode)return Promise.resolve(window.qrcode);if(QRLIB)return QRLIB;
+  QRLIB=new Promise(res=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js";sc.onload=()=>res(window.qrcode||null);sc.onerror=()=>{QRLIB=null;res(null)};document.head.appendChild(sc);setTimeout(()=>res(window.qrcode||null),5000)});return QRLIB}
+function telAus(txt){const m=/(?:tel\.?|telefon|mobil|handy)[:\s]*([+0-9][0-9 \/()\-]{5,})/i.exec(txt||"");return m?m[1].trim():""}
+async function tourZettel(t){
+  const s=sto(t.sto),l=lkwOf(t.lkw),e=x=>esc(x==null?"":String(x));
+  const km=routeCoords(t).reduce((a,c,i,arr)=>i?a+R(arr[i-1],c):0,0);
+  const url=gmaps([t.ladeC?(t.lade&&t.lade.startsWith("Standort ")?s.adr:t.ladeC):s.adr,...t.stops.map(x=>x.adresse||x.c),...(t.ladeC?[]:[s.adr])]);
+  let qr="";try{const Q=await qrLaden();if(Q&&url){const q=Q(0,"L");q.addData(url);q.make();qr=q.createSvgTag({cellSize:3,margin:0,scalable:true})}}catch(er){qr=""}
+  let gew=0,pal=0;
+  const zeilen=t.stops.map((x,i)=>{const o=x.auftragId&&ordById(x.auftragId);gew+=+(x.gew||(o&&o.gew)||0);pal+=o?palOf(o):(+x.pal||1);
+    const pos=o&&Array.isArray(o.positionen)&&o.positionen.length?o.positionen.map(p=>[p.menge,p.einheit,p.artikel].filter(Boolean).join(" ")):String(x.wareLang||x.ware||"").split("\n").filter(Boolean);
+    const fz=o&&o.fz?[o.fz.kran?"Kran":"",o.fz.stapler?"Stapler":"",o.fz.info||""].filter(Boolean).join(", "):"";
+    const hin=[x.hinweis||(o&&o.hinweis)||""].filter(Boolean).join(" ");const tel=telAus(hin)||(o&&telAus(o.hinweis));const bn=o?bsNote(o):"";
+    return '<tr><td class="nr">'+(i+1)+'</td><td><b>'+e(x.kunde||(o&&o.kunde)||"–")+'</b>'+((x.nr||(o&&o.nr))?'<br><span class="m">LS '+e(x.nr||o.nr)+'</span>':'')+(tel?'<br>☎ '+e(tel):'')+'</td>'+
+      '<td>'+e(x.adresse||(o&&o.adresse)||x.ort||"")+(x.zeit||(o&&o.zeit)?'<br><span class="hv">⏰ '+e(x.zeit||o.zeit)+'</span>':'')+(bn?'<br><span class="m">📝 '+e(bn)+'</span>':'')+'</td>'+
+      '<td>'+pos.map(e).join("<br>")+'<br><span class="m">'+fmt(+(x.gew||(o&&o.gew)||0),1)+' t · '+(o?palOf(o):(+x.pal||1))+' Pal.'+(fz?' · <b>'+e(fz)+'</b>':'')+'</span>'+(hin?'<br><span class="m">'+e(hin)+'</span>':'')+'</td>'+
+      '<td class="qu">☐ zugestellt<br>Uhrzeit: ______<br><br>Unterschrift:<br>____________</td></tr>'}).join("");
+  const notiz=(t.notizen||[]).map(n=>'<li>'+e(n.txt)+'</li>').join("");
+  const html='<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Tourenzettel Tour '+t.id+' – '+e(deD(t.date))+'</title><style>'+
+   '@page{size:A4;margin:12mm}*{box-sizing:border-box}body{font:10.5pt/1.35 -apple-system,"Segoe UI",Arial,sans-serif;color:#000;margin:0}'+
+   'h1{font-size:18pt;margin:0}.kopf{display:flex;justify-content:space-between;gap:12px;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:8px}'+
+   '.info{display:grid;grid-template-columns:repeat(3,auto);gap:2px 18px;margin-top:6px;font-size:10.5pt}.info b{font-weight:700}'+
+   '.qr{text-align:center;font-size:8pt;flex:none}.qr svg{width:36mm;height:36mm;display:block;margin:0 auto 2px}'+
+   'table{width:100%;border-collapse:collapse;margin-top:6px}th{text-align:left;font-size:9pt;border-bottom:1.5px solid #000;padding:4px}'+
+   'td{vertical-align:top;border-bottom:1px solid #999;padding:6px 4px}tr{page-break-inside:avoid}.nr{font-size:14pt;font-weight:700;width:8mm}.qu{width:34mm;font-size:9pt;white-space:nowrap}'+
+   '.m{font-size:9pt;color:#333}.hv{font-weight:700}.fuss{margin-top:10px;font-size:8.5pt;color:#444;display:flex;justify-content:space-between}ul{margin:4px 0 0 16px;padding:0}'+
+   '</style></head><body>'+
+   '<div class="kopf"><div><h1>Tourenzettel · Tour #'+t.id+'</h1>'+
+   '<div class="info"><span>Datum: <b>'+e(deDate(new Date(t.date+"T00:00")))+'</b></span><span>Standort: <b>'+e(s.name)+'</b></span><span>Abfahrt: <b>'+e(t.start||"")+' Uhr</b></span>'+
+   '<span>Fahrer: <b>'+e(l.fahrer||"–")+'</b></span><span>LKW: <b>'+e(l.bez||l.name||"")+'</b>'+(l.kennz?' ('+e(l.kennz)+')':'')+'</span><span>Laden: <b>'+e(t.lade||s.name)+'</b></span>'+
+   '<span>Stopps: <b>'+t.stops.length+'</b></span><span>Ladung: <b>'+fmt(gew,1)+' t · '+pal+' Pal.</b></span><span>Strecke: <b>ca. '+fmt(km)+' km</b></span></div></div>'+
+   (qr?'<div class="qr">'+qr+'Route aufs Handy:<br>QR-Code scannen</div>':'')+'</div>'+
+   '<table><thead><tr><th>#</th><th>Kunde</th><th>Lieferadresse</th><th>Ware · Hinweise</th><th>Quittung</th></tr></thead><tbody>'+zeilen+'</tbody></table>'+
+   (notiz?'<div style="margin-top:10px"><b>Notizen zur Tour</b><ul>'+notiz+'</ul></div>':'')+
+   '<div class="fuss"><span>Rückfahrt: Standort '+e(s.name)+', '+e(s.adr)+'</span><span>Gedruckt '+e(new Date().toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"}))+'</span></div>'+
+   '</body></html>';
+  const f=document.createElement("iframe");f.setAttribute("aria-hidden","true");f.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";document.body.appendChild(f);
+  const d=f.contentWindow.document;d.open();d.write(html);d.close();window.__letzterZettel=html;
+  setTimeout(()=>{try{f.contentWindow.focus();f.contentWindow.print()}catch(er){toast("Drucken nicht möglich.")}setTimeout(()=>f.remove(),60000)},300);
 }
 /* Speichern: Touren, offene Aufträge, Lieferschein-Dateien */
 const ST={db:null,assets:null,mode:"local",loaded:{t:false,o:false}};
