@@ -1414,7 +1414,7 @@ function renderAcct(){renderGruss();
   document.getElementById("acctDot").style.cssText=m?dotS(sto(m).col):PROF.sto?"background:var(--blue)":"background:var(--mut)";
   const w=document.getElementById("mineWrap");w.hidden=!m;document.getElementById("mineSw").checked=MINE();
   document.getElementById("mineLbl").textContent="Nur "+(m?stoName(m):"mein Standort");
-  document.getElementById("acctMenu").innerHTML=PROF.sto?'<p class="note" style="margin:2px 4px 8px">Angemeldet als<br><b style="color:var(--ink)">'+(m?"Standort "+esc(stoName(m)):"Zentrale – alle Standorte")+'</b>'+(PROF.remember?'<br>bleibt gespeichert':'<br>nur bis zum Schließen')+'</p>'+(m?'<label class="sw" style="color:var(--ink);font-weight:400;margin:0 4px">Nur Daten von '+esc(stoName(m))+'<input type="checkbox" id="mOnly"'+(MINE()?" checked":"")+'></label>':'')+'<button class="mi" data-acct="switch">Standort wechseln</button><button class="mi" data-acct="logout">Abmelden</button>':'<button class="mi" data-acct="switch">Anmelden</button>';
+  document.getElementById("acctMenu").innerHTML=PROF.sto?'<p class="note" style="margin:2px 4px 8px">Angemeldet als<br><b style="color:var(--ink)">'+(m?"Standort "+esc(stoName(m)):"Zentrale – alle Standorte")+'</b>'+(PROF.remember?'<br>bleibt gespeichert':'<br>nur bis zum Schließen')+'</p>'+(m?'<label class="sw" style="color:var(--ink);font-weight:400;margin:0 4px">Nur Daten von '+esc(stoName(m))+'<input type="checkbox" id="mOnly"'+(MINE()?" checked":"")+'></label>':'')+(DN()==="default"?'<button class="mi" data-acct="notif">🔔 Desktop-Benachrichtigungen einschalten</button>':'')+'<button class="mi" data-acct="switch">Standort wechseln</button><button class="mi" data-acct="logout">Abmelden</button>':'<button class="mi" data-acct="switch">Anmelden</button>';
 }
 function enforceMine(){
   const m=myS(),on=MINE();document.body.classList.toggle("mine",on);
@@ -1424,7 +1424,7 @@ function enforceMine(){
 }
 document.getElementById("lGrid").addEventListener("click",e=>{const b=e.target.closest("[data-login]");if(b)doLogin(b.dataset.login)});
 document.getElementById("acctBtn").onclick=e=>{e.stopPropagation();const mm=document.getElementById("acctMenu");renderAcct();mm.hidden=!mm.hidden;document.getElementById("acctBtn").setAttribute("aria-expanded",String(!mm.hidden))};
-document.getElementById("acctMenu").addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("[data-acct]");if(!b)return;document.getElementById("acctMenu").hidden=true;if(b.dataset.acct==="logout")doLogout();else showLogin()});
+document.getElementById("acctMenu").addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("[data-acct]");if(!b)return;document.getElementById("acctMenu").hidden=true;if(b.dataset.acct==="logout")doLogout();else if(b.dataset.acct==="notif")deskAn();else showLogin()});
 document.getElementById("acctMenu").addEventListener("change",e=>{if(e.target.id==="mOnly")setOnly(e.target.checked)});
 document.addEventListener("click",()=>{const mm=document.getElementById("acctMenu");if(mm)mm.hidden=true});
 document.getElementById("mineSw").onchange=e=>setOnly(e.target.checked);
@@ -1450,8 +1450,20 @@ function vsMsg(v){return v.status==="offen"?"Neuer Vorschlag von "+stoName(v.fro
 let vsReady=false;
 function vsNotifyBacklog(){if(!vsReady||!PROF.sto)return;const u=vsUnseen();if(!u.length||cur==="vorschlaege")return;
   if(u.length===1)toast(vsMsg(u[0]));else toast(u.length+" neue Meldungen bei den Vorschlägen.");}
+/* Desktop-Benachrichtigungen (Windows-/Mac-Meldung), solange Swertz Dispo im Browser geöffnet ist – auch im Hintergrund */
+const DN=()=>"Notification" in window?Notification.permission:"nicht";
+function deskMeld(list){if(DN()!=="granted"||!list.length)return;if(document.visibilityState==="visible"&&document.hasFocus())return;
+  const zeig=(titel,text,tag)=>{try{const n=new Notification(titel,{body:text,tag,requireInteraction:true});n.onclick=()=>{try{window.focus()}catch(e){}location.hash="vorschlaege";n.close()}}catch(e){}};
+  if(list.length===1){const v=list[0];zeig(v.status==="offen"?"Neuer Vorschlag von "+stoName(v.from):"Vorschlag "+v.status,vsMsg(v),"sw-"+vsKey(v))}
+  else zeig("Swertz Dispo",list.length+" neue Meldungen bei den Vorschlägen.","sw-sammel")}
+function deskInfo(){const p=DN();if(p==="nicht")return"";
+  if(p==="granted")return'<div class="row" style="align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 14px"><p class="note" style="margin:0;flex:1 1 260px">🔔 Desktop-Benachrichtigungen sind an – neue Vorschläge erscheinen als Meldung auf dem Bildschirm, solange Swertz Dispo geöffnet ist.</p><button class="btn ghost sm" id="dnTest" style="flex:none">Test-Meldung</button></div>';
+  if(p==="denied")return'<p class="note" style="margin:0 0 14px">🔕 Desktop-Benachrichtigungen sind im Browser blockiert. Zum Erlauben: links in der Adresszeile auf das Schloss- bzw. Regler-Symbol klicken → „Benachrichtigungen“ → „Erlauben“, dann die Seite neu laden.</p>';
+  return'<div class="hint" style="margin:0 0 14px"><div><b>Desktop-Benachrichtigungen</b><br>Neue Vorschläge sofort als Meldung auf dem Bildschirm sehen – auch wenn Swertz Dispo im Hintergrund ist.</div><button class="btn" id="dnOn" style="flex:none">🔔 Einschalten</button></div>'}
+function deskAn(){if(DN()!=="default")return;Notification.requestPermission().then(p=>{toast(p==="granted"?"Desktop-Benachrichtigungen sind eingeschaltet.":"Desktop-Benachrichtigungen wurden nicht erlaubt.");if(p==="granted")deskTest();renderAcct();if(cur==="vorschlaege")renderVS()})}
+function deskTest(){try{const n=new Notification("Swertz Dispo",{body:"So sehen Meldungen zu neuen Vorschlägen aus.",tag:"sw-test"});n.onclick=()=>{try{window.focus()}catch(e){}n.close()}}catch(e){toast("Meldung konnte nicht angezeigt werden.")}}
 function vsIncoming(list){if(!PROF.sto)return;const fresh=list.filter(v=>vsRelevant(v)&&!vsSeen.has(vsKey(v))&&!vsShown.has(vsKey(v)));fresh.forEach(v=>vsShown.add(vsKey(v)));
-  if(!fresh.length)return;if(cur==="vorschlaege"){fresh.forEach(v=>vsSeen.add(vsKey(v)));vsSaveSeen();return}
+  if(!fresh.length)return;deskMeld(fresh);if(cur==="vorschlaege"){fresh.forEach(v=>vsSeen.add(vsKey(v)));vsSaveSeen();return}
   toast(fresh.length===1?vsMsg(fresh[0]):fresh.length+" neue Meldungen bei den Vorschlägen.");}
 const vsShown=new Set();
 function vsTitle(v){if(v.type==="tour")return"Tour #"+(v.ids||[])[0]+(v.sum?" · "+v.sum:"");const o=ordById((v.ids||[])[0]);return(o?(o.nr?"Lieferschein "+o.nr:"Auftrag "+aid(o))+" · "+(o.kunde||""):v.sum||"Auftrag")+((v.ids||[]).length>1?" (+"+(v.ids.length-1)+")":"")}
@@ -1525,13 +1537,15 @@ function renderVS(){
       (canAns?'<label for="vsT_'+v.id+'">Antwort (optional)</label><input id="vsT_'+v.id+'" placeholder="z. B. Machen wir, kommt auf Tour 2"><div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn" data-vsa="'+v.id+'" style="flex:none">✓ Annehmen</button><button class="btn ghost" data-vsr="'+v.id+'" style="flex:none">Ablehnen</button></div>':'')+
       (canWd?'<div class="row" style="margin-top:10px"><button class="btn ghost sm" data-vsw="'+v.id+'" style="flex:none">Zurückziehen</button></div>':'')+'</div>'};
   el.innerHTML='<div class="pagehead"><div><h2>Vorschläge</h2><p class="note">'+(PROF.sto?(m?"Für Standort "+esc(stoName(m))+": hier kommen Touren und Aufträge an, die andere Standorte euch vorschlagen.":"Zentrale: alle Vorschläge zwischen den Standorten."):"Bitte zuerst anmelden.")+'</p></div><button class="btn" id="vsNew" style="flex:none">+ Tour oder Auftrag vorschlagen</button></div>'+
-    '<div class="segs" style="max-width:520px"><button class="seg'+(VSF.tab==="ein"?" on":"")+'" data-vst="ein">Eingang ('+ein.filter(v=>v.status==="offen").length+' offen)</button><button class="seg'+(VSF.tab==="aus"?" on":"")+'" data-vst="aus">Gesendet</button>'+(PROF.sto==="all"?'':'<button class="seg'+(VSF.tab==="alle"?" on":"")+'" data-vst="alle">Alle</button>')+'</div>'+
+    (PROF.sto?deskInfo():'')+'<div class="segs" style="max-width:520px"><button class="seg'+(VSF.tab==="ein"?" on":"")+'" data-vst="ein">Eingang ('+ein.filter(v=>v.status==="offen").length+' offen)</button><button class="seg'+(VSF.tab==="aus"?" on":"")+'" data-vst="aus">Gesendet</button>'+(PROF.sto==="all"?'':'<button class="seg'+(VSF.tab==="alle"?" on":"")+'" data-vst="alle">Alle</button>')+'</div>'+
     '<div class="vslist">'+(list.length?list.map(card).join(""):'<div class="card" style="padding:22px"><p class="note" style="margin:0">'+(VSF.tab==="ein"?"Noch keine Vorschläge bekommen.":VSF.tab==="aus"?"Noch nichts vorgeschlagen. Vorschläge kannst du auch direkt im Auftrag, in einer Tour oder bei den Hinweisen im Tourenplaner machen.":"Noch keine Vorschläge.")+'</p></div>')+'</div>';
   vsBadge();
 }
 document.getElementById("v-vorschlaege").addEventListener("click",e=>{
   const g=k=>e.target.closest("["+k+"]");let b;
   if(e.target.closest("#vsNew"))return proposeDlg({});
+  if(e.target.closest("#dnOn"))return deskAn();
+  if(e.target.closest("#dnTest"))return deskTest();
   if(b=g("data-vst")){VSF.tab=b.dataset.vst;return renderVS()}
   if(b=g("data-ao")){e.preventDefault();return openOrder(b.dataset.ao)}
   const find=id=>VS.find(v=>v.id===id);
