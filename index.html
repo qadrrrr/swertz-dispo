@@ -1545,17 +1545,16 @@ function tourExtra(t){
   const draw=()=>{const fb=t.fb||{};const open=!["unterwegs","erledigt"].includes(t.status);
     box.innerHTML=(open?'<div class="row" style="margin-top:16px"><button class="btn ghost" id="tProp" style="flex:none">↗ Tour einem anderen Standort vorschlagen</button></div>':'')+
     '<h3 style="margin-top:22px">Feedback zur Tour</h3><div class="smis" role="radiogroup" aria-label="Wie lief die Tour?">'+SMI.map((s,i)=>'<button class="smi'+(fb.s===i+1?" on":"")+'" data-smi="'+(i+1)+'" role="radio" aria-checked="'+(fb.s===i+1)+'"><span>'+s+'</span><small>'+SML[i]+'</small></button>').join("")+'</div>'+
-    '<label for="tFbTxt">Kommentar zum Feedback (optional)</label><div class="row"><input id="tFbTxt" value="'+esc(fb.txt||"")+'" placeholder="z. B. Kunde nicht erreichbar, Zufahrt eng, alles super"><button class="btn ghost" id="tFbGo" style="flex:none">Kommentar sichern</button></div>'+(fb.at?'<p class="note">Bewertet von '+esc(who(fb.by))+' · '+esc(ago(fb.at))+'</p>':'')+
+    (fb.txt?'<p class="note">Kommentar: '+esc(fb.txt)+'</p>':'')+(fb.at?'<p class="note">Bewertet von '+esc(who(fb.by))+' · '+esc(ago(fb.at))+'</p>':'')+
     '<h3 style="margin-top:22px">Notizen zur Tour</h3>'+((t.notizen||[]).length?'<ul class="tlist">'+t.notizen.map((n,i)=>'<li><span style="flex:1;white-space:pre-line">'+esc(n.txt)+'</span><span class="note" style="flex:none">'+esc(who(n.by))+' · '+esc(ago(n.at))+'</span><button class="chip" data-ndel="'+i+'" style="flex:none;min-height:34px;padding:3px 10px">Entfernen</button></li>').join("")+'</ul>':'<p class="note">Noch keine Notizen.</p>')+
     '<label for="tNote">Neue Notiz</label><div class="row"><textarea id="tNote" rows="2" placeholder="z. B. Fahrer soll vorher anrufen, Schlüssel bei Nachbar"></textarea><button class="btn" id="tNoteGo" style="flex:none;align-self:flex-end">Notiz hinzufügen</button></div>';
   };
   draw();
   resolveNames([t.fb&&t.fb.by,...(t.notizen||[]).map(n=>n.by)].filter(Boolean)).then(ch=>{if(ch&&document.getElementById("tExtra")===box)draw()});
-  const fbSave=(s,msg)=>{const txt=(document.getElementById("tFbTxt")||{}).value||"";t.fb={s:s||(t.fb&&t.fb.s)||0,txt:txt.trim().slice(0,400),at:new Date().toISOString(),by:ME.id||null};saveTour(t);draw();toast(msg)};
+  const fbSave=(s,msg)=>{const txt=(t.fb&&t.fb.txt)||"";t.fb={s:s||(t.fb&&t.fb.s)||0,txt:txt.slice(0,400),at:new Date().toISOString(),by:ME.id||null};saveTour(t);draw();toast(msg)};
   box.onclick=e=>{let b;
     if(e.target.closest("#tProp"))return proposeDlg({type:"tour",ids:[t.id],from:t.sto});
     if(b=e.target.closest("[data-smi]")){const s=+b.dataset.smi;return fbSave(s,"Feedback gesichert: "+SML[s-1]+" "+SMI[s-1])}
-    if(e.target.closest("#tFbGo")){if(!(t.fb&&t.fb.s)&&!document.getElementById("tFbTxt").value.trim())return toast("Bitte zuerst einen Smiley wählen.");return fbSave(0,"Kommentar gesichert.")}
     if(e.target.closest("#tNoteGo")){const v=document.getElementById("tNote").value.trim();if(!v)return;t.notizen=(t.notizen||[]).concat([{at:new Date().toISOString(),by:ME.id||null,txt:v.slice(0,1000)}]);saveTour(t);draw();toast("Notiz hinzugefügt.");return}
     if(b=e.target.closest("[data-ndel]")){const i=+b.dataset.ndel,old=t.notizen[i];t.notizen.splice(i,1);saveTour(t);draw();toast("Notiz entfernt.",()=>{t.notizen.splice(i,0,old);saveTour(t);if(document.getElementById("tExtra")===box)draw()})}
   };
