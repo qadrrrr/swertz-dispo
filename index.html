@@ -337,8 +337,8 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
       <div>
         <label for="pLkw" style="margin-top:0">LKW und Fahrer</label><select id="pLkw"></select>
         <div class="params">
-          <div><label for="kStartT">Arbeitsbeginn</label><input id="kStartT" type="time" value="06:30"></div>
-          <div><label for="kMaxH">Max. Arbeitszeit (Std.)</label><input id="kMaxH" type="number" step="0.5" value="10"></div>
+          <div><label for="kStartT">Arbeitsbeginn</label><input id="kStartT" type="time" value="07:00" autocomplete="off"></div>
+          <div><label for="kMaxH">Max. Arbeitszeit (Std.)</label><input id="kMaxH" type="number" step="0.5" value="8" autocomplete="off"></div>
           <div><label for="kMaxS">Max. Stopps je Tour</label><input id="kMaxS" type="number" step="1" min="1" value="3"></div>
           <div><label for="kLade">Laden je Tour (Min.)</label><input id="kLade" type="number" step="5" value="30"></div>
         </div>
@@ -858,7 +858,7 @@ const ladeFor=(k,rules=plan.rules)=>{let r=rules[0];[...rules].sort((a,b)=>a.ab-
 function planDay(optimize,ctx){
   ctx=ctx||{start:plan.start,lkw:plan.lkw,orders:ordersOf(plan.start),rules:plan.rules};
   const home=sto(ctx.start).c,l=lkwOf(ctx.lkw),cap=lkwCap(l),maxS=Math.max(1,v("kMaxS")),spd=v("kSpeed")||50;
-  const t0=mins(document.getElementById("kStartT").value)??390,tMax=t0+v("kMaxH")*60;
+  const t0=mins(document.getElementById("kStartT").value)??420,tMax=t0+v("kMaxH")*60;
   let auto=ctx.orders.filter(o=>o.c&&o.fix==="auto"&&plannable(o)),pos=home,t=t0,km=0,leer=0,stopAuto=false;const U=[],warn=[],over=[];
   const fixed=ctx.orders.filter(o=>o.c&&typeof o.fix==="number"&&plannable(o)),maxFix=fixed.reduce((m,o)=>Math.max(m,o.fix),0);
   for(let k=1;((auto.length&&!stopAuto)||k<=maxFix)&&k<40;k++){
@@ -1160,7 +1160,7 @@ async function liveRoute(){
     const r=plan.res,pts=routePts(r),locs=[],map=[];
     pts.forEach(p=>{const q=[+p[1].toFixed(6),+p[0].toFixed(6)],prev=locs[locs.length-1];if(prev&&prev[0]===q[0]&&prev[1]===q[1]){map.push(locs.length-1);return}locs.push(q);map.push(locs.length-1)});
     const l=lkwOf(plan.lkw),input={locations:locs,traffic:"live",vehicleWeight:Math.round((+l.zgg||26)*1000),vehicleMaxSpeed:80,sectionType:["traffic","importantRoadStretch"]};
-    const dep=new Date(document.getElementById("pDate").value+"T"+(document.getElementById("kStartT").value||"06:30")+":00");
+    const dep=new Date(document.getElementById("pDate").value+"T"+(document.getElementById("kStartT").value||"07:00")+":00");
     const future=dep.getTime()>Date.now()+15*60000;if(future)input.departAt=dep.toISOString();
     let p;try{p=await ttCall("tomtom-routing",input)}catch(e){if(e&&e.retryable){await new Promise(z=>setTimeout(z,1500+Math.random()*1500));p=await ttCall("tomtom-routing",input)}else throw e}
     const f=p&&p.features&&p.features[0];if(!f)throw{code:"tool_error"};const sec=f.properties.sections||{};
