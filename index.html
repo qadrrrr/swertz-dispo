@@ -8,6 +8,9 @@
 <script src="cloud-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
 <script src="swertz-cloud.js"></script>
+<!-- Echte Karte (MapLibre + OpenFreeMap). Lädt im Hintergrund; ohne sie erscheint die bisherige Karte. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js" async onload="window.__mlBereit=1;window.__mlLaden&&window.__mlLaden()" onerror="window.__mlFehler=1;window.__mlLaden&&window.__mlLaden()"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -250,6 +253,55 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
 .avail.term{background:var(--pan);color:var(--ink)}
 .tterm{display:block;width:100%;text-align:left;border:1px dashed var(--rule);background:var(--pan2);color:var(--ink);font-size:13px;padding:6px 8px;border-radius:9px;margin-top:6px}
 @media(max-width:760px){.acct{margin-left:0;width:100%;justify-content:space-between}}
+
+/* ===== Design „Apple Glass“: Seitenleiste, Übersicht, Suche, echte Karte ===== */
+:root{--r:18px;--sh:0 1px 2px rgba(16,24,40,.04),0 6px 24px rgba(16,24,40,.06);--sh2:0 2px 6px rgba(16,24,40,.06),0 16px 40px rgba(16,24,40,.10)}
+.card,.mapbox,.kpi{border-color:light-dark(rgba(232,234,237,.9),rgba(255,255,255,.06))}
+.kpi{background:var(--card);padding:20px 22px}
+.kpi b{font-size:40px}
+/* Kopf der Übersicht */
+.dhead{display:flex;flex-wrap:wrap;gap:16px 24px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+.dgruss{font-size:clamp(30px,3.4vw,40px);letter-spacing:-.03em}
+.dsub{font-size:15px;margin-top:6px}
+.gsuche{position:relative;flex:0 1 440px;width:100%}
+.gsuche svg{position:absolute;left:16px;top:50%;width:20px;height:20px;transform:translateY(-50%);stroke:var(--mut);fill:none;stroke-width:2;stroke-linecap:round;pointer-events:none}
+.gsuche input{width:100%;min-height:52px;padding:12px 16px 12px 46px;border-radius:16px;border:1px solid var(--rule);background:var(--card);box-shadow:var(--sh);font-size:17px}
+.gsuche input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 4px color-mix(in srgb,var(--blue) 18%,transparent)}
+.gtreffer{position:absolute;left:0;right:0;top:calc(100% + 8px);background:var(--card);border:1px solid var(--rule);border-radius:16px;box-shadow:var(--sh2);padding:6px;z-index:8;max-height:min(70vh,520px);overflow:auto}
+.gtreffer[hidden]{display:none}
+.gtreffer button{display:flex;width:100%;gap:12px;align-items:center;text-align:left;border:0;background:none;padding:10px 12px;border-radius:12px;min-height:52px;color:var(--ink)}
+.gtreffer button:hover,.gtreffer button.sel{background:var(--blue-soft)}
+.gtreffer .gk{flex:none;font-size:12px;font-weight:650;color:var(--mut);background:var(--pan);border-radius:8px;padding:3px 8px;min-width:74px;text-align:center}
+.gtreffer .gt{flex:1;line-height:1.3}.gtreffer .gt small{display:block;color:var(--mut);font-size:13px}
+.gtreffer .gleer{padding:14px;color:var(--mut);font-size:15px}
+/* Übersicht: Karte groß, Touren rechts, Hinweise unten */
+.dash{grid-template-columns:minmax(0,1.7fr) minmax(320px,1fr)}
+.dunten{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:20px;align-items:start}
+.realmap{display:none;width:100%;height:clamp(420px,62vh,640px);background:var(--land)}
+.mapbox.real .realmap{display:block}.mapbox.real #liveMap{display:none}
+.realmap .maplibregl-ctrl-group{border-radius:12px;box-shadow:var(--sh)}
+.rm-sto{display:flex;align-items:center;gap:7px;cursor:pointer;font:600 14px/1.2 Inter,-apple-system,sans-serif;color:var(--ink)}
+.rm-sto i{width:18px;height:18px;border-radius:5px;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);flex:none}
+.rm-sto span{background:color-mix(in srgb,var(--card) 88%,transparent);padding:3px 8px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.12);white-space:nowrap}
+.rm-sto small{color:var(--mut);font-weight:500;margin-left:4px}
+.rm-sto.aus{opacity:.35}
+.rm-skip{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);border:0;border-radius:12px;padding:8px 14px;background:color-mix(in srgb,var(--card) 85%,transparent);box-shadow:var(--sh);font-size:14px;color:var(--ink);z-index:3}
+@media(max-width:1100px){.dunten{grid-template-columns:minmax(0,1fr)}.gsuche{flex-basis:100%}}
+/* Schmale Seitenleiste links (große Bildschirme) */
+@media(min-width:1101px){
+  header{position:fixed;inset:0 auto 0 0;width:240px;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:20px;padding:24px 14px 18px;border-bottom:0;border-right:1px solid var(--rule);background:color-mix(in srgb,var(--card) 84%,transparent);overflow-y:auto}
+  header .brand{padding:2px 10px}
+  nav{flex:0 0 auto;flex-direction:column;justify-content:flex-start;gap:2px;background:none;border:0;padding:0;overflow:visible;order:0;flex-basis:auto}
+  nav a{flex:none;justify-content:flex-start;gap:12px;padding:10px 12px;font-size:16px}
+  nav a.on{background:var(--blue-soft);box-shadow:none}
+  .acct{margin:auto 0 0;flex-direction:column;align-items:stretch;gap:8px;width:100%}
+  .acctbtn,.minesw{width:100%;justify-content:space-between}
+  .acctmenu{top:auto;bottom:calc(100% + 8px);left:0;right:auto;width:280px}
+  main{margin-left:240px}
+  body>section.band{margin-left:max(240px,calc(240px + (100% - 240px - 1440px)/2))}
+  html{scroll-padding-top:24px}
+  .pbar{top:12px}.bulk{top:112px}
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll(".stack td:not([data-l])")){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const h=c.closest("table").rows[0];c.dataset.l=h&&h.cells[i]?h.cells[i].textContent:""}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -273,17 +325,21 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
 
 <main>
 <section class="view band" id="v-uebersicht">
-  <div class="pagehead"><div><h2 id="todayTitle">Heute</h2><p class="note">Alle Standorte auf einen Blick. Ein Klick auf einen Standort in der Karte zeigt nur dessen Touren.</p></div><div class="chips" id="fToday" style="margin:0"></div></div>
+  <div class="dhead">
+    <div><h2 id="dashGruss" class="dgruss">Willkommen</h2><p class="note dsub"><span id="todayTitle">Heute</span> · Alle Standorte auf einen Blick. Ein Klick auf einen Standort in der Karte zeigt nur dessen Touren.</p></div>
+    <div class="gsuche" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="gSuche" type="search" autocomplete="off" placeholder="Suchen: Kunde, Lieferschein-Nr., Ort, Tour …" aria-label="Suchen"><div class="gtreffer" id="gTreffer" hidden></div></div>
+  </div>
+  <div class="chips" id="fToday" style="margin:0 0 16px"></div>
   <div class="kpis" id="kpis"></div>
   <div class="dash">
-    <div>
-      <div class="mapbox"><svg id="liveMap" role="img" aria-label="Karte mit allen Standorten und LKW"></svg><div class="legend" id="legend"></div></div>
-      <div id="trafficBox" class="card cardpad" style="margin-top:20px"></div>
-    </div>
+    <div class="mapbox" id="mapBox"><div id="realMap" class="realmap" aria-label="Karte mit allen Standorten und den heutigen Touren"></div><svg id="liveMap" role="img" aria-label="Karte mit allen Standorten und LKW"></svg><div class="legend" id="legend"></div></div>
     <div class="dside">
       <div class="card"><div class="cardhead cardpad" style="padding-bottom:0;margin:0"><h3 id="todayHead">Touren heute</h3><a class="btn ghost sm" href="#tourenplaner">Touren planen</a></div><div id="todayList" style="margin-top:8px"></div></div>
-      <div class="card cardpad"><h3>Wichtige Hinweise</h3><ul class="wlist" id="warnList" style="margin-top:6px"></ul></div>
     </div>
+  </div>
+  <div class="dunten">
+    <div class="card cardpad"><h3>Wichtige Hinweise</h3><ul class="wlist" id="warnList" style="margin-top:6px"></ul></div>
+    <div id="trafficBox" class="card cardpad"></div>
   </div>
 </section>
 
@@ -569,7 +625,9 @@ function renderToday(){
   document.getElementById("legend").innerHTML=STO.map(x=>'<span><span class="dot" style="'+dotS(x.col)+';border-radius:3px"></span>'+x.name+'</span>').join("")+'<span><span class="dot" style="background:#f2b705;border:2px solid #121212"></span>LKW unterwegs (simuliert)</span>';
   drawLive();
 }
+const RM={map:null,ok:false,fertig:false,markers:{},lastFT:null};
 function drawLive(){
+  if(RM.ok){updateRealMap();return}
   const sv=document.getElementById("liveMap");sv.setAttribute("viewBox",VB);
   const act=todayT().filter(t=>t.status==="unterwegs"&&(fT==="all"||t.sto===fT));
   let s=baseMap();
@@ -588,6 +646,76 @@ document.getElementById("v-uebersicht").addEventListener("click",e=>{const b=e.t
   else if(g==="verkehr"){document.getElementById("trafficBox").scrollIntoView({behavior:"smooth"})}
   else location.hash=g});
 setInterval(()=>{if(cur==="uebersicht")drawLive()},3000);
+/* ===== Echte Karte (MapLibre + OpenFreeMap) mit Anflug von der Weltkarte =====
+   Zeigt Standorte und die heutigen Touren als Linien (keine erfundenen LKW-Positionen).
+   Klappt die echte Karte nicht (keine Verbindung, alte Grafik), bleibt die bisherige Karte. */
+const RM_STIL="https://tiles.openfreemap.org/styles/positron";
+function rmAus(){const b=document.getElementById("mapBox");if(b)b.classList.remove("real");RM.ok=false;try{if(RM.map&&!RM.fertig)RM.map.remove()}catch(e){}if(!RM.fertig)RM.map=null;try{drawLive()}catch(e){}}
+function rmGrenzen(){const pts=[];STO.filter(x=>fT==="all"||x.id===fT).forEach(x=>pts.push(x.c));todayT().filter(t=>fT==="all"||t.sto===fT).forEach(t=>routeCoords(t).forEach(c=>pts.push(c)));
+  const la=pts.map(c=>c[0]),lo=pts.map(c=>c[1]);let b=[[Math.min(...lo),Math.min(...la)],[Math.max(...lo),Math.max(...la)]];
+  if(b[1][0]-b[0][0]<0.08){b[0][0]-=0.06;b[1][0]+=0.06}if(b[1][1]-b[0][1]<0.05){b[0][1]-=0.04;b[1][1]+=0.04}return b}
+function rmPolster(){const w=document.getElementById("realMap").clientWidth;return w<600?40:70}
+function initRealMap(){
+  if(RM.map)return;const box=document.getElementById("realMap"),mb=document.getElementById("mapBox");if(!box||!mb)return;
+  if(window.__mlFehler||!window.maplibregl){if(window.__mlFehler)rmAus();return}
+  mb.classList.add("real");/* erst sichtbar machen, dann Größe messen */
+  let map;try{map=new maplibregl.Map({container:box,style:RM_STIL,center:[10,30],zoom:1.1,attributionControl:{compact:true},dragRotate:false,pitchWithRotate:false,touchPitch:false,cooperativeGestures:false})}
+  catch(e){rmAus();return}
+  RM.map=map;
+  const wache=setTimeout(()=>{if(!RM.fertig)rmAus()},12000);
+  map.on("error",e=>{if(!RM.fertig&&e&&e.error&&/style|Failed to fetch|WebGL/i.test(String(e.error.message||e.error)))rmAus()});
+  try{map.addControl(new maplibregl.NavigationControl({showCompass:false}),"top-right")}catch(e){}
+  map.on("load",()=>{
+    clearTimeout(wache);RM.fertig=true;RM.ok=true;try{map.resize()}catch(e){}
+    map.addSource("touren",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
+    map.addSource("stopps",{type:"geojson",data:{type:"FeatureCollection",features:[]}});
+    map.addLayer({id:"touren-geplant",type:"line",source:"touren",filter:["!=",["get","st"],"unterwegs"],layout:{"line-join":"round","line-cap":"round"},paint:{"line-color":["get","col"],"line-width":3.5,"line-opacity":["case",["==",["get","st"],"erledigt"],0.35,0.8],"line-dasharray":[2,1.6]}});
+    map.addLayer({id:"touren-unterwegs",type:"line",source:"touren",filter:["==",["get","st"],"unterwegs"],layout:{"line-join":"round","line-cap":"round"},paint:{"line-color":["get","col"],"line-width":5,"line-opacity":0.9}});
+    map.addLayer({id:"stopps",type:"circle",source:"stopps",paint:{"circle-radius":6,"circle-color":["get","col"],"circle-stroke-color":"#ffffff","circle-stroke-width":2.5}});
+    ["touren-geplant","touren-unterwegs","stopps"].forEach(l=>{map.on("click",l,e=>{const f=e.features&&e.features[0];if(f)openTour(f.properties.id)});map.on("mouseenter",l,()=>map.getCanvas().style.cursor="pointer");map.on("mouseleave",l,()=>map.getCanvas().style.cursor="")});
+    STO.forEach(x=>{const el=document.createElement("div");el.className="rm-sto";el.innerHTML='<i style="background:'+x.col+(/^#f{6}$/i.test(x.col)?';border-color:#9aa0a8':'')+'"></i><span>'+esc(x.name)+'<small></small></span>';el.title="Standort "+x.name+" – "+x.adr;
+      el.addEventListener("click",ev=>{ev.stopPropagation();fT=fT===x.id?"all":x.id;renderToday()});
+      RM.markers[x.id]=new maplibregl.Marker({element:el,anchor:"left",offset:[-9,0]}).setLngLat([x.c[1],x.c[0]]).addTo(map)});
+    updateRealMap(true);RM.lastFT=fT;
+    /* Anflug: von der Weltkarte zu den Standorten (ca. 3,5 s), Klick überspringt */
+    const ziel=rmGrenzen(),ruhig=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if(ruhig||cur!=="uebersicht"){map.fitBounds(ziel,{padding:rmPolster(),duration:0});return}
+    const skip=document.createElement("button");skip.className="rm-skip";skip.textContent="Überspringen";
+    const ende=()=>{skip.remove();box.removeEventListener("pointerdown",abbr)};
+    const abbr=()=>{map.stop();map.fitBounds(rmGrenzen(),{padding:rmPolster(),duration:0});ende()};
+    skip.onclick=ev=>{ev.stopPropagation();abbr()};document.getElementById("mapBox").appendChild(skip);box.addEventListener("pointerdown",abbr,{once:true});
+    setTimeout(()=>{map.fitBounds(ziel,{padding:rmPolster(),duration:3500,essential:true,maxZoom:10.5});map.once("moveend",ende)},350);
+  });
+}
+function updateRealMap(init){
+  const map=RM.map;if(!RM.ok||!map)return;
+  const ts=todayT().filter(t=>fT==="all"||t.sto===fT),F=[],P2=[];
+  ts.forEach(t=>{const col=t.status==="erledigt"?"#9aa0a8":ln(sto(t.sto).col),cs=routeCoords(t).map(c=>[c[1],c[0]]);
+    if(cs.length>1)F.push({type:"Feature",properties:{id:t.id,col,st:t.status},geometry:{type:"LineString",coordinates:cs}});
+    t.stops.forEach(x=>{const c=x.c||TOWNS[x.ort];if(c)P2.push({type:"Feature",properties:{id:t.id,col},geometry:{type:"Point",coordinates:[c[1],c[0]]}})})});
+  try{map.getSource("touren").setData({type:"FeatureCollection",features:F});map.getSource("stopps").setData({type:"FeatureCollection",features:P2})}catch(e){}
+  STO.forEach(x=>{const m=RM.markers[x.id];if(!m)return;const el=m.getElement(),n=todayT().filter(t=>t.sto===x.id).length;
+    el.classList.toggle("aus",fT!=="all"&&fT!==x.id);el.querySelector("small").textContent=n?" · "+n+(n===1?" Tour":" Touren"):""});
+  const lg=document.getElementById("legend");if(lg)lg.innerHTML='<span>— durchgezogen: unterwegs</span><span>- - gestrichelt: geplant</span><span style="opacity:.6">grau: erledigt</span><span>Linie oder Punkt anklicken öffnet die Tour</span>';
+  if(!init&&RM.lastFT!==fT){RM.lastFT=fT;try{map.fitBounds(rmGrenzen(),{padding:rmPolster(),duration:700,maxZoom:11})}catch(e){}}
+}
+window.__mlLaden=initRealMap;if(window.__mlBereit||window.__mlFehler)setTimeout(initRealMap,0);
+/* ===== Suchleiste: Aufträge/Lieferscheine, Touren, Baustellen ===== */
+{const inp=document.getElementById("gSuche"),box=document.getElementById("gTreffer");let T=[],sel=0;
+ const nz=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ß/g,"ss");
+ const zeigen=()=>{box.hidden=false;box.innerHTML=T.length?T.map((t,i)=>'<button type="button" data-gi="'+i+'"'+(i===sel?' class="sel"':'')+'><span class="gk">'+esc(t.k)+'</span><span class="gt">'+esc(t.a)+'<small>'+esc(t.b)+'</small></span></button>').join(""):'<div class="gleer">Nichts gefunden.</div>'};
+ const suchen=()=>{const q=nz(inp.value).trim();if(q.length<2){box.hidden=true;T=[];return}const w=q.split(/\s+/),hit=txt=>{const h=nz(txt);return w.every(x=>h.includes(x))};T=[];
+   ALL.filter(o=>SHOWDEMO.v||!o.demo).forEach(o=>{if(T.length>=40)return;if(hit([o.nr,o.kunde,o.adresse,o.ort,o.ortName,o.bsName,aid(o),o.status].join(" ")))T.push({k:o.nr?"Lieferschein":"Auftrag",a:(o.nr?o.nr+" · ":"")+(o.kunde||"–"),b:[o.adresse||o.ort,o.lieferdatum?deD(o.lieferdatum):"",o.status,sto(o.sto)?sto(o.sto).name:""].filter(Boolean).join(" · "),go:()=>openOrder(o.id),d:o.lieferdatum||""})});
+   TOURS.forEach(t=>{if(hit(["tour","#"+t.id,t.id,deD(t.date),t.status,sto(t.sto)&&sto(t.sto).name,lkwOf(t.lkw).name,lkwOf(t.lkw).fahrer,...t.stops.map(x=>x.kunde+" "+x.ort)].join(" ")))T.push({k:"Tour",a:"Tour #"+t.id+" · "+deD(t.date),b:[sto(t.sto)?sto(t.sto).name:"",t.status,t.stops.map(x=>x.ort).join(" → ")].filter(Boolean).join(" · "),go:()=>openTour(t.id),d:t.date})});
+   BS.forEach(b=>{if(hit([b.name,b.kunde,b.strasse,b.hausnr,b.plz,b.ort,b.id].join(" ")))T.push({k:"Baustelle",a:b.name||bsAdr(b),b:[b.kunde,bsAdr(b)].filter(Boolean).join(" · "),go:()=>{AF.view="baustellen";location.hash="auftraege";setTimeout(()=>openBS(b.id),60)},d:""})});
+   T=T.slice(0,10);sel=0;zeigen()};
+ inp.addEventListener("input",suchen);inp.addEventListener("focus",()=>{if(inp.value.trim().length>=2)suchen()});
+ inp.addEventListener("keydown",e=>{if(e.key==="Escape"){inp.value="";box.hidden=true;return}if(box.hidden||!T.length)return;
+   if(e.key==="ArrowDown"){e.preventDefault();sel=Math.min(T.length-1,sel+1);zeigen()}if(e.key==="ArrowUp"){e.preventDefault();sel=Math.max(0,sel-1);zeigen()}
+   if(e.key==="Enter"){e.preventDefault();const t=T[sel];box.hidden=true;t&&t.go()}});
+ box.addEventListener("mousedown",e=>e.preventDefault());
+ box.addEventListener("click",e=>{const b=e.target.closest("[data-gi]");if(!b)return;const t=T[+b.dataset.gi];box.hidden=true;t&&t.go()});
+ inp.addEventListener("blur",()=>setTimeout(()=>{box.hidden=true},120));}
 
 /* Wochenplan */
 let wOff=0,dragT=null;
@@ -1403,10 +1531,10 @@ function setOnly(v){if(!myS())return;PROF.only=!!v;lsProf();cloudProf();if(!v){f
 /* Begrüßung oben links – je nach Tageszeit und Standort. Namen hier pflegen (Standort-Kürzel → Name, "all" = Zentrale). */
 const GRUSS_NAMEN={all:"Orcun",moe:"Sebastian"};
 function renderGruss(){const el=document.getElementById("gruss");if(!el)return;
-  if(!PROF.sto){el.textContent="7 Standorte am Niederrhein";el.classList.remove("gruss");return}
+  if(!PROF.sto){el.textContent="7 Standorte am Niederrhein";el.classList.remove("gruss");const d=document.getElementById("dashGruss");if(d)d.textContent="Willkommen";return}
   const zentrale=window.SW_CLOUD&&SW_CLOUD.aktiv&&SW_CLOUD.istZentrale?SW_CLOUD.istZentrale():PROF.sto==="all";
   const h=new Date().getHours(),zeit=h<11?"Guten Morgen":h<17?"Guten Tag":"Guten Abend",name=GRUSS_NAMEN[zentrale?"all":PROF.sto];
-  el.textContent=zeit+(name?", "+name:"");el.classList.add("gruss")}
+  el.textContent=zeit+(name?", "+name:"");el.classList.add("gruss");const d=document.getElementById("dashGruss");if(d)d.textContent=el.textContent}
 setInterval(renderGruss,60000);
 function renderAcct(){renderGruss();
   const b=document.getElementById("acctName");if(!b)return;const m=myS();
@@ -1414,7 +1542,7 @@ function renderAcct(){renderGruss();
   document.getElementById("acctDot").style.cssText=m?dotS(sto(m).col):PROF.sto?"background:var(--blue)":"background:var(--mut)";
   const w=document.getElementById("mineWrap");w.hidden=!m;document.getElementById("mineSw").checked=MINE();
   document.getElementById("mineLbl").textContent="Nur "+(m?stoName(m):"mein Standort");
-  document.getElementById("acctMenu").innerHTML=PROF.sto?'<p class="note" style="margin:2px 4px 8px">Angemeldet als<br><b style="color:var(--ink)">'+(m?"Standort "+esc(stoName(m)):"Zentrale – alle Standorte")+'</b>'+(PROF.remember?'<br>bleibt gespeichert':'<br>nur bis zum Schließen')+'</p>'+(m?'<label class="sw" style="color:var(--ink);font-weight:400;margin:0 4px">Nur Daten von '+esc(stoName(m))+'<input type="checkbox" id="mOnly"'+(MINE()?" checked":"")+'></label>':'')+'<button class="mi" data-acct="switch">Standort wechseln</button><button class="mi" data-acct="logout">Abmelden</button>':'<button class="mi" data-acct="switch">Anmelden</button>';
+  document.getElementById("acctMenu").innerHTML=PROF.sto?'<p class="note" style="margin:2px 4px 8px">Angemeldet als<br><b style="color:var(--ink)">'+(m?"Standort "+esc(stoName(m)):"Zentrale – alle Standorte")+'</b>'+(PROF.remember?'<br>bleibt gespeichert':'<br>nur bis zum Schließen')+'</p>'+(m?'<label class="sw" style="color:var(--ink);font-weight:400;margin:0 4px">Nur Daten von '+esc(stoName(m))+'<input type="checkbox" id="mOnly"'+(MINE()?" checked":"")+'></label>':'')+(DN()==="default"?'<button class="mi" data-acct="notif">🔔 Desktop-Benachrichtigungen einschalten</button>':'')+'<button class="mi" data-acct="switch">Standort wechseln</button><button class="mi" data-acct="logout">Abmelden</button>':'<button class="mi" data-acct="switch">Anmelden</button>';
 }
 function enforceMine(){
   const m=myS(),on=MINE();document.body.classList.toggle("mine",on);
@@ -1424,7 +1552,7 @@ function enforceMine(){
 }
 document.getElementById("lGrid").addEventListener("click",e=>{const b=e.target.closest("[data-login]");if(b)doLogin(b.dataset.login)});
 document.getElementById("acctBtn").onclick=e=>{e.stopPropagation();const mm=document.getElementById("acctMenu");renderAcct();mm.hidden=!mm.hidden;document.getElementById("acctBtn").setAttribute("aria-expanded",String(!mm.hidden))};
-document.getElementById("acctMenu").addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("[data-acct]");if(!b)return;document.getElementById("acctMenu").hidden=true;if(b.dataset.acct==="logout")doLogout();else showLogin()});
+document.getElementById("acctMenu").addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("[data-acct]");if(!b)return;document.getElementById("acctMenu").hidden=true;if(b.dataset.acct==="logout")doLogout();else if(b.dataset.acct==="notif")deskAn();else showLogin()});
 document.getElementById("acctMenu").addEventListener("change",e=>{if(e.target.id==="mOnly")setOnly(e.target.checked)});
 document.addEventListener("click",()=>{const mm=document.getElementById("acctMenu");if(mm)mm.hidden=true});
 document.getElementById("mineSw").onchange=e=>setOnly(e.target.checked);
@@ -1450,8 +1578,20 @@ function vsMsg(v){return v.status==="offen"?"Neuer Vorschlag von "+stoName(v.fro
 let vsReady=false;
 function vsNotifyBacklog(){if(!vsReady||!PROF.sto)return;const u=vsUnseen();if(!u.length||cur==="vorschlaege")return;
   if(u.length===1)toast(vsMsg(u[0]));else toast(u.length+" neue Meldungen bei den Vorschlägen.");}
+/* Desktop-Benachrichtigungen (Windows-/Mac-Meldung), solange Swertz Dispo im Browser geöffnet ist – auch im Hintergrund */
+const DN=()=>"Notification" in window?Notification.permission:"nicht";
+function deskMeld(list){if(DN()!=="granted"||!list.length)return;if(document.visibilityState==="visible"&&document.hasFocus())return;
+  const zeig=(titel,text,tag)=>{try{const n=new Notification(titel,{body:text,tag,requireInteraction:true});n.onclick=()=>{try{window.focus()}catch(e){}location.hash="vorschlaege";n.close()}}catch(e){}};
+  if(list.length===1){const v=list[0];zeig(v.status==="offen"?"Neuer Vorschlag von "+stoName(v.from):"Vorschlag "+v.status,vsMsg(v),"sw-"+vsKey(v))}
+  else zeig("Swertz Dispo",list.length+" neue Meldungen bei den Vorschlägen.","sw-sammel")}
+function deskInfo(){const p=DN();if(p==="nicht")return"";
+  if(p==="granted")return'<div class="row" style="align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 14px"><p class="note" style="margin:0;flex:1 1 260px">🔔 Desktop-Benachrichtigungen sind an – neue Vorschläge erscheinen als Meldung auf dem Bildschirm, solange Swertz Dispo geöffnet ist.</p><button class="btn ghost sm" id="dnTest" style="flex:none">Test-Meldung</button></div>';
+  if(p==="denied")return'<p class="note" style="margin:0 0 14px">🔕 Desktop-Benachrichtigungen sind im Browser blockiert. Zum Erlauben: links in der Adresszeile auf das Schloss- bzw. Regler-Symbol klicken → „Benachrichtigungen“ → „Erlauben“, dann die Seite neu laden.</p>';
+  return'<div class="hint" style="margin:0 0 14px"><div><b>Desktop-Benachrichtigungen</b><br>Neue Vorschläge sofort als Meldung auf dem Bildschirm sehen – auch wenn Swertz Dispo im Hintergrund ist.</div><button class="btn" id="dnOn" style="flex:none">🔔 Einschalten</button></div>'}
+function deskAn(){if(DN()!=="default")return;Notification.requestPermission().then(p=>{toast(p==="granted"?"Desktop-Benachrichtigungen sind eingeschaltet.":"Desktop-Benachrichtigungen wurden nicht erlaubt.");if(p==="granted")deskTest();renderAcct();if(cur==="vorschlaege")renderVS()})}
+function deskTest(){try{const n=new Notification("Swertz Dispo",{body:"So sehen Meldungen zu neuen Vorschlägen aus.",tag:"sw-test"});n.onclick=()=>{try{window.focus()}catch(e){}n.close()}}catch(e){toast("Meldung konnte nicht angezeigt werden.")}}
 function vsIncoming(list){if(!PROF.sto)return;const fresh=list.filter(v=>vsRelevant(v)&&!vsSeen.has(vsKey(v))&&!vsShown.has(vsKey(v)));fresh.forEach(v=>vsShown.add(vsKey(v)));
-  if(!fresh.length)return;if(cur==="vorschlaege"){fresh.forEach(v=>vsSeen.add(vsKey(v)));vsSaveSeen();return}
+  if(!fresh.length)return;deskMeld(fresh);if(cur==="vorschlaege"){fresh.forEach(v=>vsSeen.add(vsKey(v)));vsSaveSeen();return}
   toast(fresh.length===1?vsMsg(fresh[0]):fresh.length+" neue Meldungen bei den Vorschlägen.");}
 const vsShown=new Set();
 function vsTitle(v){if(v.type==="tour")return"Tour #"+(v.ids||[])[0]+(v.sum?" · "+v.sum:"");const o=ordById((v.ids||[])[0]);return(o?(o.nr?"Lieferschein "+o.nr:"Auftrag "+aid(o))+" · "+(o.kunde||""):v.sum||"Auftrag")+((v.ids||[]).length>1?" (+"+(v.ids.length-1)+")":"")}
@@ -1525,13 +1665,15 @@ function renderVS(){
       (canAns?'<label for="vsT_'+v.id+'">Antwort (optional)</label><input id="vsT_'+v.id+'" placeholder="z. B. Machen wir, kommt auf Tour 2"><div class="row" style="margin-top:10px;flex-wrap:wrap"><button class="btn" data-vsa="'+v.id+'" style="flex:none">✓ Annehmen</button><button class="btn ghost" data-vsr="'+v.id+'" style="flex:none">Ablehnen</button></div>':'')+
       (canWd?'<div class="row" style="margin-top:10px"><button class="btn ghost sm" data-vsw="'+v.id+'" style="flex:none">Zurückziehen</button></div>':'')+'</div>'};
   el.innerHTML='<div class="pagehead"><div><h2>Vorschläge</h2><p class="note">'+(PROF.sto?(m?"Für Standort "+esc(stoName(m))+": hier kommen Touren und Aufträge an, die andere Standorte euch vorschlagen.":"Zentrale: alle Vorschläge zwischen den Standorten."):"Bitte zuerst anmelden.")+'</p></div><button class="btn" id="vsNew" style="flex:none">+ Tour oder Auftrag vorschlagen</button></div>'+
-    '<div class="segs" style="max-width:520px"><button class="seg'+(VSF.tab==="ein"?" on":"")+'" data-vst="ein">Eingang ('+ein.filter(v=>v.status==="offen").length+' offen)</button><button class="seg'+(VSF.tab==="aus"?" on":"")+'" data-vst="aus">Gesendet</button>'+(PROF.sto==="all"?'':'<button class="seg'+(VSF.tab==="alle"?" on":"")+'" data-vst="alle">Alle</button>')+'</div>'+
+    (PROF.sto?deskInfo():'')+'<div class="segs" style="max-width:520px"><button class="seg'+(VSF.tab==="ein"?" on":"")+'" data-vst="ein">Eingang ('+ein.filter(v=>v.status==="offen").length+' offen)</button><button class="seg'+(VSF.tab==="aus"?" on":"")+'" data-vst="aus">Gesendet</button>'+(PROF.sto==="all"?'':'<button class="seg'+(VSF.tab==="alle"?" on":"")+'" data-vst="alle">Alle</button>')+'</div>'+
     '<div class="vslist">'+(list.length?list.map(card).join(""):'<div class="card" style="padding:22px"><p class="note" style="margin:0">'+(VSF.tab==="ein"?"Noch keine Vorschläge bekommen.":VSF.tab==="aus"?"Noch nichts vorgeschlagen. Vorschläge kannst du auch direkt im Auftrag, in einer Tour oder bei den Hinweisen im Tourenplaner machen.":"Noch keine Vorschläge.")+'</p></div>')+'</div>';
   vsBadge();
 }
 document.getElementById("v-vorschlaege").addEventListener("click",e=>{
   const g=k=>e.target.closest("["+k+"]");let b;
   if(e.target.closest("#vsNew"))return proposeDlg({});
+  if(e.target.closest("#dnOn"))return deskAn();
+  if(e.target.closest("#dnTest"))return deskTest();
   if(b=g("data-vst")){VSF.tab=b.dataset.vst;return renderVS()}
   if(b=g("data-ao")){e.preventDefault();return openOrder(b.dataset.ao)}
   const find=id=>VS.find(v=>v.id===id);
@@ -1598,7 +1740,7 @@ document.getElementById("weeks").addEventListener("click",e=>{const b=e.target.c
 
 /* Navigation */
 let cur="uebersicht";
-function route(){window.scrollTo(0,0);const h=location.hash.slice(1);cur=["uebersicht","auftraege","wochenplan","tourenplaner","fuhrpark","vorschlaege"].includes(h)?h:"uebersicht";document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+cur));document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===cur));refresh()}
+function route(){window.scrollTo(0,0);const h=location.hash.slice(1);cur=["uebersicht","auftraege","wochenplan","tourenplaner","fuhrpark","vorschlaege"].includes(h)?h:"uebersicht";document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+cur));document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===cur));refresh();if(cur==="uebersicht"&&RM.map)setTimeout(()=>{try{RM.map.resize()}catch(e){}},30)}
 function refresh(){try{enforceMine()}catch(e){}try{renderHints()}catch(e){}if(cur==="vorschlaege")renderVS();else try{vsBadge()}catch(e){}if(cur==="uebersicht")renderToday();if(cur==="wochenplan")renderWeeks();if(cur==="tourenplaner")renderPlan();if(cur==="fuhrpark")renderFleet();if(cur==="auftraege")renderOrders();else{const n=ALL.filter(o=>o.status==="In Prüfung"&&(SHOWDEMO.v||!o.demo)).length;setBadge("auftraege",n)}storeNote()}
 window.addEventListener("hashchange",route);
 showDiesel();document.getElementById("dzVal").textContent=fmt(dz.v,2)+" €";renderAcct();if(PROF.sto)applyLogin(false);route();
