@@ -408,12 +408,12 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
         <button class="btn ghost sm" id="ruleAdd" style="margin-top:10px">+ Regel hinzufügen</button>
       </div>
     </div>
-    <details style="margin-top:18px"><summary class="btn ghost sm" style="display:inline-flex">Kosten und Zeiten anpassen</summary>
+    <details style="margin-top:18px"><summary class="btn ghost sm" style="display:inline-flex">Zeiten anpassen</summary>
     <div class="params" style="grid-template-columns:repeat(auto-fill,minmax(190px,1fr))">
-      <div><label for="kVerb">Verbrauch (l/100 km)</label><input id="kVerb" type="number" step="0.5" value="32"></div>
-      <div><label for="kDiesel">Diesel (€/l)</label><input id="kDiesel" type="number" step="0.01" value="1.65"></div>
-      <div><label for="kMaut">Maut Ø (€/km)</label><input id="kMaut" type="number" step="0.01" value="0.25"></div>
-      <div><label for="kLohn">Fahrer (€/Std.)</label><input id="kLohn" type="number" step="1" value="38"></div>
+      <div hidden><label for="kVerb">Verbrauch (l/100 km)</label><input id="kVerb" type="number" step="0.5" value="32"></div>
+      <div hidden><label for="kDiesel">Diesel (€/l)</label><input id="kDiesel" type="number" step="0.01" value="1.65"></div>
+      <div hidden><label for="kMaut">Maut Ø (€/km)</label><input id="kMaut" type="number" step="0.01" value="0.25"></div>
+      <div hidden><label for="kLohn">Fahrer (€/Std.)</label><input id="kLohn" type="number" step="1" value="38"></div>
       <div><label for="kSpeed">Ø Geschwindigkeit (km/h)</label><input id="kSpeed" type="number" step="1" value="50"></div>
       <div><label for="kPal1">1. Palette inkl. Kran (Min.)</label><input id="kPal1" type="number" step="1" value="15"></div>
       <div><label for="kPalN">Jede weitere Palette (Min.)</label><input id="kPalN" type="number" step="0.5" value="3"></div>
@@ -561,6 +561,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"
 /* Zahlenformat einmal je Nachkommastellen anlegen und wiederverwenden (gleiche Ausgabe, deutlich schneller) */
 const NF={};const fmt=(n,d=0)=>(NF[d]||(NF[d]=new Intl.NumberFormat("de-DE",{minimumFractionDigits:d,maximumFractionDigits:d}))).format(n);
 const eur=n=>fmt(n,2)+" €";
+const stoppKachel=r=>{const n=r.U.reduce((a,u)=>a+u.ord.length,0),t=r.U.reduce((a,u)=>a+(u.w||0),0);return'<div><b>'+n+(n===1?' Stopp':' Stopps')+'</b><span>'+fmt(t,1)+' t Ladung gesamt</span></div>'};
 const R=(a,b)=>{const t=Math.PI/180,dl=(b[0]-a[0])*t,dn=(b[1]-a[1])*t,x=Math.sin(dl/2)**2+Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dn/2)**2;return 6371*2*Math.asin(Math.sqrt(x))*1.25};
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const WD=["So","Mo","Di","Mi","Do","Fr","Sa"];
@@ -1108,12 +1109,12 @@ function renderPlan(){
   document.getElementById("pLkw").innerHTML=LKW.filter(x=>x.sto===plan.start).map(x=>'<option value="'+x.id+'"'+(x.id===plan.lkw?" selected":"")+(x.status&&x.status!=="aktiv"?" disabled":"")+'>'+esc(x.name)+' ('+fmt(lkwCap(x),1)+' t) – '+esc(x.fahrer)+(x.status&&x.status!=="aktiv"?" · "+esc(x.status):"")+'</option>').join("");
   const sv=document.getElementById("planMap");sv.setAttribute("viewBox",VB);
   const r=planDay(true);plan.res=r;orderTable(r);
-  if(!r.U.length){document.getElementById("pRes").innerHTML='<div><b>–</b><span>Erst Lieferscheine scannen</span></div><div><b>–</b><span>km</span></div><div><b>–</b><span>Touren</span></div>';["pSave","pTable","pLeft","planLegend"].forEach(i=>document.getElementById(i).innerHTML="");sv.innerHTML=baseMap()+stoMarks();try{updatePlanMap(r)}catch(e){}renderLive();renderStepper(r);renderRelease();return}
+  if(!r.U.length){document.getElementById("pRes").innerHTML='<div><b>–</b><span>Stopps · erst Lieferscheine scannen</span></div><div><b>–</b><span>km</span></div><div><b>–</b><span>Touren</span></div>';["pSave","pTable","pLeft","planLegend"].forEach(i=>document.getElementById(i).innerHTML="");sv.innerHTML=baseMap()+stoMarks();try{updatePlanMap(r)}catch(e){}renderLive();renderStepper(r);renderRelease();return}
   const b=planDay(false);
-  document.getElementById("pRes").innerHTML='<div><b>'+eur(r.total)+'</b><span>Tageskosten · '+eur(r.diesel)+' Diesel</span></div><div><b>'+fmt(r.km)+' km</b><span>davon '+fmt(r.leer)+' km leer · '+fmt(r.liter)+' l</span></div><div><b>'+r.U.length+(r.U.length===1?' Tour':' Touren')+'</b><span>'+hhmm(r.t0)+'–'+hhmm(r.back.t)+' · '+fmt(r.std,1)+' Std.</span></div>';
+  document.getElementById("pRes").innerHTML=stoppKachel(r)+'<div><b>'+fmt(r.km)+' km</b><span>davon '+fmt(r.leer)+' km leer</span></div><div><b>'+r.U.length+(r.U.length===1?' Tour':' Touren')+'</b><span>'+hhmm(r.t0)+'–'+hhmm(r.back.t)+' · '+fmt(r.std,1)+' Std.</span></div>';
   const done=b.U.reduce((a,u)=>a+u.ord.length,0),done2=r.U.reduce((a,u)=>a+u.ord.length,0);
   let msg="";
-  if(done===done2&&b.total-r.total>0.5)msg='<div class="save">Optimierte Planung spart '+fmt(b.km-r.km)+' km und '+eur(b.total-r.total)+' gegenüber der Scan-Reihenfolge.</div>';
+  if(done===done2&&b.km-r.km>=1)msg='<div class="save">Optimierte Planung spart '+fmt(b.km-r.km)+' km gegenüber der Scan-Reihenfolge.</div>';
   else if(done2>done)msg='<div class="save">Optimierte Planung schafft '+(done2-done)+' Lieferung(en) mehr am Tag als die Scan-Reihenfolge.</div>';
   if(r.over.length)msg+='<div class="save" style="background:var(--warnbg);color:var(--warnink)">Manuelle Touren prüfen: '+r.over.map(esc).join(", ")+' (über Arbeitszeit oder Nutzlast).</div>';
   if(r.warn.length)msg+='<div class="save" style="background:var(--warnbg);color:var(--warnink)">Zeitfenster gefährdet: '+r.warn.map(esc).join(", ")+'. Früher starten oder auf zweiten LKW verteilen.</div>';
@@ -1133,7 +1134,7 @@ function renderPlan(){
   document.getElementById("planLegend").innerHTML=r.U.map((u,i)=>'<span><span class="dot" style="background:'+UCOL[i%UCOL.length]+'"></span>Tour '+u.k+' · '+fmt(u.w,1)+'/'+u.cap+' t</span>').join("")+'<span>▲ Werk · - - Leerfahrt</span>';
   let h='<thead><tr><th>Zeit</th><th>Was</th><th class="r">km</th></tr></thead><tbody><tr><td class="r" style="text-align:left">'+hhmm(r.t0)+'</td><td>Abfahrt Standort '+sto(plan.start).name+', '+esc(sto(plan.start).adr)+'</td><td></td></tr>';
   r.U.forEach((u,i)=>{h+='<tr><td colspan="3" style="border-left:6px solid '+UCOL[i%UCOL.length]+';font-weight:700;background:var(--pan2)">Tour '+u.k+(u.manual?' (manuell)':'')+' · '+u.ord.length+' Stopps · '+fmt(u.w,1)+' t von '+u.cap+' t <span style="float:right">'+gbtn(gmaps([ladePt(u.L),...u.ord.map(o=>o.adresse||o.c)]),'In Google Maps')+'</span></td></tr>'+u.ev.map(e=>'<tr><td class="r" style="text-align:left">'+hhmm(e.t)+'</td><td>'+esc(e.txt)+(e.o?bsVm(e.o):"")+(e.o&&e.o.zeit?' <span class="note">('+esc(e.o.zeit)+')</span>':'')+(e.late?' <b style="color:var(--red)">zu spät</b>':'')+(e.wait>4?' <span class="note">· wartet '+Math.round(e.wait)+' Min.</span>':'')+(e.o?' <span class="note" style="display:inline">· '+palOf(e.o)+' Pal., '+Math.round(e.ab)+' Min. Abladen</span>':'')+'</td><td class="r">'+fmt(e.km,1)+'</td></tr>').join("")});
-  h+='<tr><td class="r" style="text-align:left">'+hhmm(r.back.t)+'</td><td>Rückfahrt Standort '+sto(plan.start).name+' · Feierabend</td><td class="r">'+fmt(r.back.km,1)+'</td></tr><tr><td></td><td>Maut · Fahrerkosten</td><td class="r">'+eur(r.maut)+' · '+eur(r.lohn)+'</td></tr></tbody>';
+  h+='<tr><td class="r" style="text-align:left">'+hhmm(r.back.t)+'</td><td>Rückfahrt Standort '+sto(plan.start).name+' · Feierabend</td><td class="r">'+fmt(r.back.km,1)+'</td></tr></tbody>';
   document.getElementById("pTable").innerHTML=h;
   if(liveValid(r))try{applyLive(r)}catch(e){}
   renderLive();
@@ -1428,9 +1429,9 @@ function applyLive(r){
   });
   const g=leg(idx++);t+=g.s;km+=g.m;del+=g.d;
   const liter=km*v_("kVerb")/100,diesel=liter*v_("kDiesel"),maut=km*v_("kMaut"),std=(t-r.t0)/60,lohn=std*v_("kLohn");
-  h+='<tr><td>'+hhmm(t)+'</td><td>Rückfahrt Standort '+esc(sto(plan.start).name)+' · Feierabend</td>'+cell(g)+'</tr><tr><td></td><td>Maut · Fahrerkosten</td><td class="r">'+eur(maut)+' · '+eur(lohn)+'</td></tr></tbody>';
+  h+='<tr><td>'+hhmm(t)+'</td><td>Rückfahrt Standort '+esc(sto(plan.start).name)+' · Feierabend</td>'+cell(g)+'</tr></tbody>';
   document.getElementById("pTable").innerHTML=h;
-  document.getElementById("pRes").innerHTML='<div><b>'+eur(diesel+maut+lohn)+'</b><span>Tageskosten · '+eur(diesel)+' Diesel</span></div><div><b>'+fmt(km)+' km</b><span>echte Straßen · '+fmt(liter)+' l</span></div><div><b>'+r.U.length+(r.U.length===1?' Tour':' Touren')+'</b><span>'+hhmm(r.t0)+'–'+hhmm(t)+' · '+fmt(std,1)+' Std.'+(del>=1?' · '+Math.round(del)+' Min. Verkehr':'')+'</span></div>';
+  document.getElementById("pRes").innerHTML=stoppKachel(r)+'<div><b>'+fmt(km)+' km</b><span>echte Straßen</span></div><div><b>'+r.U.length+(r.U.length===1?' Tour':' Touren')+'</b><span>'+hhmm(r.t0)+'–'+hhmm(t)+' · '+fmt(std,1)+' Std.'+(del>=1?' · '+Math.round(del)+' Min. Verkehr':'')+'</span></div>';
   const ev=L.traffic.filter(x=>(x.delayInSeconds||0)>=60||(x.categories||[]).some(c=>["jam","accident","road-closed","lane-closed"].includes(c)));
   const cats={jam:"Stau",accident:"Unfall","road-closed":"Sperrung","lane-closed":"Fahrstreifen gesperrt",roadworks:"Baustelle","narrow-lanes":"Verengung"};
   let msg='<div class="save" style="background:color-mix(in srgb,var(--blue) 10%,var(--card));color:var(--ink)"><b>TomTom:</b> '+fmt(km)+' km über echte Straßen'+(L.roads.length?' ('+esc(L.roads.slice(0,6).join(", "))+')':'')+'. '+(del>=1?'Verkehr kostet heute ca. <b>'+Math.round(del)+' Min.</b> – TomTom hat die schnellste Strecke inklusive Umfahrung schon gewählt.':'Kein nennenswerter Stau auf der Route.')+(ev.length?'<br>Auf der Route: '+ev.slice(0,5).map(x=>esc((x.categories||[]).map(c=>cats[c]||c).join(", "))+(x.delayInSeconds>=60?' (+'+Math.round(x.delayInSeconds/60)+' Min.)':'')).join(" · "):'')+'</div>';
