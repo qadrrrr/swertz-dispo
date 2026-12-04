@@ -68,6 +68,7 @@ Plan:
 - Scan: erkennt Lieferscheine, Kommissionierscheine und Aufträge; PDFs bis 60 Seiten in Paketen; gleiche Auftragsnummer = ein Auftrag.
 - Notizen an Aufträgen/Belegen: `o.notizen` [{at,by,art:"storno"|"notiz",txt}], nur anhängen, nie löschen; zusätzlich im Verlauf. Beim Stornieren (Auftragsfenster, Planer „entfernen“, Tour löschen) optionaler Grund.
 - Neue-Version-Hinweis: prüft alle 5 Min. index.html + swertz-cloud.js und bietet „Jetzt neu laden“ an.
+- Tourenplaner der Zentrale (PROF.sto "all"): zeigt nur selbst angelegte Belege (`createdBy`) und Touren (`by`). Planung eines Standorts sieht die Zentrale nach „Standort wechseln“. Andere Tabs (Heute, Wochenplan, Aufträge) zeigen der Zentrale weiter alles.
 - Offen: Lieferscheine (Klärung durch Qadr), Export der Altdaten aus dem Claude-Artefakt.
 
 ## Arbeitsweise

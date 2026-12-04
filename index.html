@@ -369,7 +369,7 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
 </section>
 
 <section class="view band" id="v-tourenplaner">
-  <div class="pagehead"><div><h2>Tourenplaner</h2><p class="note">In sechs Schritten vom Lieferschein zur freigegebenen Tour.</p></div></div>
+  <div class="pagehead"><div><h2>Tourenplaner</h2><p class="note">In sechs Schritten vom Lieferschein zur freigegebenen Tour.</p><p class="note" id="pZentral" hidden style="margin-top:6px;color:var(--ink)">Zentrale: Hier sehen Sie nur Ihre eigenen Belege und Touren. Die aktuelle Planung eines Standorts sehen Sie, wenn Sie unten links über <b>„Standort wechseln“</b> diesen Standort wählen.</p></div></div>
   <div class="pbar">
     <div><label for="pStart">Standort (Abfahrt und Feierabend)</label><select id="pStart"></select></div>
     <div style="flex:0 1 220px"><label for="pDate">Liefertag</label><input id="pDate" type="date"></div>
@@ -976,7 +976,12 @@ const TOUR2ORD={geplant:"In Tour eingeplant","zur Freigabe":"Zur Freigabe",freig
 const OPENSTAT=["Neu","In Prüfung","Noch nicht disponiert"];
 const ALL=[],BS=[],LOCKS={};
 const SHOWDEMO={v:false};
-Object.defineProperty(plan,"orders",{get(){return ALL.filter(o=>OPENSTAT.includes(o.status)&&(SHOWDEMO.v||!o.demo))},enumerable:true,configurable:true});
+/* Zentrale („alle Standorte“): eigener Tourenplaner – nur selbst eingescannte Belege und selbst angelegte Touren.
+   Die laufende Planung eines Standorts sieht die Zentrale nach „Standort wechseln“ auf diesen Standort. */
+const zentralModus=()=>PROF.sto==="all";
+const imPlaner=o=>!zentralModus()||!ME.id||o.createdBy===ME.id;
+const tourImPlaner=t=>!zentralModus()||!ME.id||t.by===ME.id;
+Object.defineProperty(plan,"orders",{get(){return ALL.filter(o=>OPENSTAT.includes(o.status)&&(SHOWDEMO.v||!o.demo)&&imPlaner(o))},enumerable:true,configurable:true});
 const plannable=o=>o.status==="Noch nicht disponiert"&&(SHOWDEMO.v||!o.demo);
 const pDateVal=()=>{const e=document.getElementById("pDate");return(e&&e.value)||iso(today)};
 const dateOk=o=>!o.lieferdatum||o.lieferdatum<=pDateVal();
@@ -1211,7 +1216,7 @@ function rulesUI(){
   document.getElementById("rules").innerHTML=plan.rules.map((r,i)=>'<div style="margin-top:10px;padding:12px;background:var(--pan2);border:1px solid var(--rule);border-radius:12px"><div class="row" style="align-items:center;gap:8px"><span style="flex:none">Ab Tour</span><input type="number" min="1" value="'+r.ab+'" data-ra="'+i+'" style="flex:0 0 80px"><span style="flex:1">laden in:</span>'+(plan.rules.length>1?'<button class="x" data-rx="'+i+'" style="flex:none">Entfernen</button>':'')+'</div><select data-ro="'+i+'" style="margin-top:6px">'+LADE.map(l=>'<option value="'+l.id+'"'+(l.id===r.ort?" selected":"")+'>'+l.name+'</option>').join("")+'</select></div>').join("");
 }
 const SEL=new Set();
-const openTours=()=>TOURS.filter(t=>t.status!=="erledigt"&&t.date>=iso(today)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.start<b.start?-1:1);
+const openTours=()=>TOURS.filter(t=>t.status!=="erledigt"&&t.date>=iso(today)&&tourImPlaner(t)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.start<b.start?-1:1);
 const tourLabel=t=>"#"+t.id+" · "+deDate(new Date(t.date+"T00:00"))+" "+t.start+" · "+(lkwOf(t.lkw).name||"")+" · "+t.stops.length+" Stopps";
 function orderTable(r){
   const os=ordersOf(plan.start),inT={};(r?r.U:[]).forEach(u=>u.ord.forEach(o=>inT[o.id]=u.k));
@@ -1233,12 +1238,12 @@ function addToTour(t,orders){
   saveTour(t);
 }
 function renderStepper(r){
-  const os=ordersOf(plan.start),pr=os.filter(o=>o.status==="In Prüfung").length,dayT=TOURS.filter(t=>t.date===pDateVal()&&t.sto===plan.start);
+  const os=ordersOf(plan.start),pr=os.filter(o=>o.status==="In Prüfung").length,dayT=TOURS.filter(t=>t.date===pDateVal()&&t.sto===plan.start&&tourImPlaner(t));
   const st=[[1,"Hochladen",os.length||dayT.length?"done":""],[2,"Aufträge prüfen",pr?"todo":os.length?"done":""],[3,"LKW wählen",plan.lkw?"done":"todo"],[4,"Optimieren",r&&r.U.length?"done":""],[5,"Planung prüfen",r&&r.U.length?"done":""],[6,"Freigeben",dayT.length&&dayT.every(t=>t.status!=="geplant"&&t.status!=="zur Freigabe")?"done":dayT.length?"todo":""]];
   document.getElementById("stepper").innerHTML=st.map(([n,t,c])=>'<button class="stepbtn '+c+'" data-step="'+n+'"><i>'+(c==="done"?"✓":n)+'</i>'+t+(n===2&&pr?' <span class="badge">'+pr+'</span>':'')+'</button>').join("");
 }
 function renderRelease(){
-  const el=document.getElementById("pRelease");const ts=TOURS.filter(t=>t.date===pDateVal()&&t.sto===plan.start).sort((a,b)=>a.start<b.start?-1:1);
+  const el=document.getElementById("pRelease");const ts=TOURS.filter(t=>t.date===pDateVal()&&t.sto===plan.start&&tourImPlaner(t)).sort((a,b)=>a.start<b.start?-1:1);
   const r=plan.res;document.getElementById("pTake").disabled=!(r&&r.U.length);
   document.getElementById("pTakeNote").textContent=r&&r.U.length?r.U.length+" Tour(en) mit "+r.U.reduce((a,u)=>a+u.ord.length,0)+" Aufträgen werden für "+deD(pDateVal())+" angelegt.":"Keine geplanten Aufträge – zuerst Schritte 1 bis 4.";
   if(!ts.length){el.innerHTML='<p class="note" style="margin:0">Für '+esc(sto(plan.start).name)+' sind am '+esc(deD(pDateVal()))+' noch keine Touren angelegt.</p>';return}
@@ -1246,7 +1251,7 @@ function renderRelease(){
   el.innerHTML='<h3 style="font-size:18px">Angelegte Touren am '+esc(deD(pDateVal()))+'</h3><div class="tablecard" style="margin-top:10px">'+ts.map(t=>'<div class="tour" style="cursor:default"><span class="bar" style="background:'+ln(sto(t.sto).col)+'"></span><span class="t1">'+esc(t.start)+' · Tour #'+t.id+' · '+esc(lkwOf(t.lkw).name)+'</span><span class="st '+(TSC[t.status]||"")+'">'+esc(t.status)+'</span><span class="t2" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between">'+t.stops.length+' Stopps: '+t.stops.map(x=>esc(x.ort)).join(" → ")+'<span style="display:flex;gap:8px;flex-wrap:wrap">'+(t.status==="geplant"?'<button class="btn ghost sm" data-rel="zur Freigabe" data-ids="'+t.id+'">Zur Freigabe senden</button>':'')+(t.status==="geplant"||t.status==="zur Freigabe"?'<button class="btn sm" data-rel="freigegeben" data-ids="'+t.id+'">Freigeben</button>':'')+'<button class="btn ghost sm" data-t="'+t.id+'">Öffnen</button><button class="btn ghost sm" data-tprint="'+t.id+'" title="Tourenzettel für den Fahrer drucken oder als PDF speichern">🖨 Tourenzettel</button>'+(["unterwegs","erledigt"].includes(t.status)?'':'<span class="tdelw" data-tdelw="'+t.id+'"><button class="btn ghost sm" data-tdel="'+t.id+'" style="color:var(--red)">Tour löschen</button></span>')+'</span></span></div>').join("")+'</div>'+
    (open.length>1?'<div class="row" style="margin-top:12px;flex-wrap:wrap;gap:10px"><button class="btn ghost" data-rel="zur Freigabe" data-ids="'+open.filter(t=>t.status==="geplant").map(t=>t.id).join(",")+'" style="flex:none">Alle zur Freigabe senden</button><button class="btn" data-rel="freigegeben" data-ids="'+open.map(t=>t.id).join(",")+'" style="flex:none">Alle '+open.length+' freigeben</button></div>':'');
 }
-function renderPlan(){
+function renderPlan(){{const z=document.getElementById("pZentral");if(z)z.hidden=!zentralModus()}
   try{renderHints()}catch(e){}
   if(!LKW.some(l=>l.id===plan.lkw&&l.sto===plan.start)){const l=LKW.find(x=>x.sto===plan.start&&x.status==="aktiv")||LKW.find(x=>x.sto===plan.start);plan.lkw=l?l.id:"";if(l&&l.verbrauch)document.getElementById("kVerb").value=l.verbrauch}
   rulesUI();
@@ -1358,7 +1363,7 @@ document.getElementById("pTake").onclick=()=>{
   const date=document.getElementById("pDate").value||iso(tm);
   /* Eindeutige Tournummer: auch Nummern anderer Standorte und aus dem Archiv berücksichtigen */
   tid=Math.max(tid,TOURS.reduce((m,t)=>Math.max(m,+t.id||0),0)+1,(window.SW_CLOUD&&SW_CLOUD.maxTour?SW_CLOUD.maxTour():0)+1);
-  r.U.forEach(u=>{const docs=[...new Set(u.ord.map(o=>o.doc).filter(Boolean))];const t={id:tid++,date,sto:plan.start,lkw:plan.lkw,start:hhmm(u.start),status:"geplant",lade:u.L.name,ladeC:u.L.c,docs,stops:u.ord.map(stopOf)};TOURS.push(t);saveTour(t);
+  r.U.forEach(u=>{const docs=[...new Set(u.ord.map(o=>o.doc).filter(Boolean))];const t={id:tid++,by:ME.id||null,date,sto:plan.start,lkw:plan.lkw,start:hhmm(u.start),status:"geplant",lade:u.L.name,ladeC:u.L.c,docs,stops:u.ord.map(stopOf)};TOURS.push(t);saveTour(t);
     u.ord.forEach(o=>{const a=o.status;o.tourId=t.id;o.status="In Tour eingeplant";o.fix="auto";SEL.delete(o.id);saveOrder(o,"In Tour #"+t.id+" ("+deD(date)+") eingeplant – Status "+a+" → In Tour eingeplant")})});
   const rest=r.rest?r.rest.length:0;
   toast((r.U.length===1?"Tour":r.U.length+" Touren")+" für "+deDate(new Date(date+"T00:00"))+" gespeichert – jetzt die nächste Tour planen."+(rest?" "+rest+" Lieferschein"+(rest===1?" passt":"e passen")+" nicht mehr hinein und "+(rest===1?"bleibt":"bleiben")+" für die nächste Tour stehen.":""));
@@ -1479,7 +1484,7 @@ const serDoc=d=>d?{name:d.name||"",size:d.size||0,img:!!d.img,ext:d.ext||"",asse
 const liveDoc=d=>d?Object.assign({},d,{url:d.asset?"/_blob/"+d.asset:(d.url||null)}):null;
 const stopOf=o=>({auftragId:o.id,ort:o.ort||"",adresse:o.adresse||"",kunde:o.kunde||"",ware:(o.ware||"")+(o.gew?" · "+fmt(+o.gew,1)+" t":""),wareKurz:o.ware||"",wareLang:o.wareLang||"",c:o.c||null,nr:o.nr||"",gew:+o.gew||0,pal:palOf(o),zeit:o.zeit||"",hinweis:o.hinweis||"",doc:o.doc||null});
 const orderFromStop=(x,t)=>{const ex=x.auftragId&&ordById(x.auftragId);if(ex){releaseFromTour(ex,t);return null}const o=mkOrder({lieferdatum:t.date,nr:x.nr||"",kunde:x.kunde,adresse:x.adresse,ware:x.wareKurz||x.ware,wareLang:x.wareLang||"",gew:x.gew||0,pal:x.pal||1,zeit:x.zeit||"",hinweis:x.hinweis||"",doc:x.doc||null,src:"aus Tour #"+t.id});if(!o.c&&x.c)o.c=x.c;Object.assign(o,splitAdr(o.adresse));normOrder(o);assignBaustelle(o);o.status="Noch nicht disponiert";checkOrder(o);ALL.push(o);saveOrder(o,"Aus Tour #"+t.id+" als Auftrag angelegt");return o};
-const serTour=t=>({num:t.id,date:t.date,sto:t.sto,lkw:t.lkw,start:t.start,status:t.status,lade:t.lade||"",ladeC:t.ladeC||null,stops:t.stops.map(x=>Object.assign({},x,{doc:serDoc(x.doc),ord:undefined})),docs:(t.docs||[]).map(serDoc),fb:t.fb||null,notizen:t.notizen||[],fahrer:t.fahrer||""});
+const serTour=t=>({num:t.id,date:t.date,sto:t.sto,lkw:t.lkw,start:t.start,status:t.status,lade:t.lade||"",ladeC:t.ladeC||null,stops:t.stops.map(x=>Object.assign({},x,{doc:serDoc(x.doc),ord:undefined})),docs:(t.docs||[]).map(serDoc),fb:t.fb||null,notizen:t.notizen||[],fahrer:t.fahrer||"",by:t.by||null});
 const serOrder=o=>{const{doc,...r}=o;return clone(Object.assign(r,{doc:serDoc(doc)}))};
 const liveTour=(id,d)=>{const t=clone(d);t.id=+t.num||+String(id).replace(/\D/g,"");t.docs=(t.docs||[]).filter(Boolean).map(liveDoc);t.stops=(t.stops||[]).map(x=>Object.assign(x,{doc:liveDoc(x.doc)}));return t};
 const liveOrder=d=>{const o=clone(d);o.doc=liveDoc(o.doc);return o};
