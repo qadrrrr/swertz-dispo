@@ -235,6 +235,9 @@ details summary{list-style:none}details summary::-webkit-details-marker{display:
 .acctbtn .dot{width:14px;height:14px;margin:0}
 .acctmenu{position:absolute;right:0;top:calc(100% + 8px);min-width:270px;background:var(--card);border:1px solid var(--rule);border-radius:16px;box-shadow:0 12px 40px rgba(16,24,40,.18);padding:12px;z-index:20}
 .acctmenu[hidden]{display:none}
+.acctmenu{max-height:calc(100vh - 140px);overflow-y:auto}
+.neuver{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center;background:var(--card);color:var(--ink);border:1px solid var(--rule);border-radius:16px;box-shadow:0 12px 40px rgba(16,24,40,.22);padding:12px 16px;font-size:16px;max-width:calc(100vw - 32px)}
+.neuver[hidden]{display:none}
 .acctmenu .mi{display:block;width:100%;text-align:left;border:0;background:none;min-height:44px;padding:8px 10px;border-radius:10px;font-size:16px;color:var(--ink)}.acctmenu .mi:hover{background:var(--pan)}
 .minesw{display:flex;align-items:center;gap:10px;min-height:44px;margin:0!important;padding:6px 12px;border-radius:14px;background:var(--glass);border:1px solid var(--glass-b);font-size:15px;font-weight:500;color:var(--ink);margin:0;cursor:pointer}
 .minesw[hidden]{display:none}
@@ -1987,6 +1990,16 @@ document.getElementById("weeks").addEventListener("click",e=>{const b=e.target.c
 /* Navigation */
 let cur="uebersicht";
 function route(){window.scrollTo(0,0);const h=location.hash.slice(1);cur=["uebersicht","auftraege","wochenplan","tourenplaner","fuhrpark","vorschlaege"].includes(h)?h:"uebersicht";document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+cur));document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===cur));refresh();if(cur==="uebersicht"&&RM.map)setTimeout(()=>{try{RM.map.resize()}catch(e){}},30);if(cur==="tourenplaner"&&PM.map)setTimeout(()=>{try{PM.map.resize()}catch(e){}},30)}
+/* Neue Version: Wer die Seite lange offen hat, bekommt Neuerungen sonst erst nach dem Neuladen.
+   Alle 5 Minuten (und beim Zurückkehren in den Tab) wird geprüft, ob es eine neuere Fassung gibt. */
+{const DATEIEN=[location.pathname||"/","swertz-cloud.js"];let basis=null,bar=null;
+  const hash=t=>{let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return h+":"+t.length};
+  const stand=()=>Promise.all(DATEIEN.map(f=>fetch(f,{cache:"no-store"}).then(r=>r.ok?r.text():"")))  .then(a=>a.map(hash).join("|"));
+  const zeige=()=>{if(bar)return;bar=document.createElement("div");bar.className="neuver";bar.setAttribute("role","status");
+    bar.innerHTML='<span>Es gibt eine <b>neue Version</b> von Swertz Dispo.</span><button class="btn" id="neuLaden">Jetzt neu laden</button>';document.body.appendChild(bar);
+    document.getElementById("neuLaden").onclick=()=>location.reload()};
+  const pruefen=()=>stand().then(h=>{if(!/\d/.test(h))return;if(basis===null)basis=h;else if(h!==basis)zeige()}).catch(()=>{});
+  if(window.SW_CLOUD&&SW_CLOUD.aktiv&&/^https?:$/.test(location.protocol)){pruefen();setInterval(pruefen,300000);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pruefen()})}}
 function refresh(){try{enforceMine()}catch(e){}try{renderHints()}catch(e){}if(cur==="vorschlaege")renderVS();else try{vsBadge()}catch(e){}if(cur==="uebersicht")renderToday();if(cur==="wochenplan")renderWeeks();if(cur==="tourenplaner")renderPlan();if(cur==="fuhrpark")renderFleet();if(cur==="auftraege")renderOrders();else{const n=ALL.filter(o=>o.status==="In Prüfung"&&(SHOWDEMO.v||!o.demo)).length;setBadge("auftraege",n)}storeNote()}
 window.addEventListener("hashchange",route);
 showDiesel();document.getElementById("dzVal").textContent=fmt(dz.v,2)+" €";renderAcct();if(PROF.sto)applyLogin(false);route();
