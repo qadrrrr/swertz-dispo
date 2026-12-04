@@ -366,10 +366,10 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
   </div>
   <div class="stepper" id="stepper"></div>
 
-  <div class="step" id="step1"><div class="stephead"><span class="num">1</span><div><h3>Lieferscheine hochladen</h3><p>Fotos oder PDFs der Lieferscheine. Claude liest Kunde, Adresse, Ware und Liefertermin aus.</p></div></div>
+  <div class="step" id="step1"><div class="stephead"><span class="num">1</span><div><h3>Belege hochladen</h3><p>Lieferscheine, Kommissionierscheine oder Aufträge – als Foto oder PDF, auch viele in einer Datei. Claude liest Kunde, Adresse, Ware und Liefertermin aus und verteilt alles auf die Touren.</p></div></div>
     <div class="drop" id="scanDrop">
-      <p style="margin:0 0 12px">Lieferscheine hierher ziehen oder</p>
-      <label class="btn big" style="cursor:pointer">Lieferscheine auswählen<input type="file" id="scanFile" multiple accept="image/*,application/pdf" style="display:none"></label>
+      <p style="margin:0 0 12px">Lieferscheine, Kommissionierscheine oder Aufträge hierher ziehen oder</p>
+      <label class="btn big" style="cursor:pointer">Dateien auswählen<input type="file" id="scanFile" multiple accept="image/*,application/pdf" style="display:none"></label>
       <p class="note" id="aiState" style="margin:12px 0 0"></p>
     </div>
     <div id="scanLog"></div>
@@ -937,7 +937,8 @@ function assignBaustelle(o){
   o.bsId=newBaustelle(o).id;o.bsVorschlag=[];setPruef(o,"bs");return"neu";
 }
 function checkOrder(o){
-  setPruef(o,"dup",o.nr&&!o.dupOk&&ALL.some(q=>q!==o&&q.nr===o.nr&&q.status!=="Storniert")?"Lieferschein "+o.nr+" ist schon vorhanden":"");
+  {const nrs=[o.nr,o.auftragNr].filter(Boolean);const d=!o.dupOk&&nrs.length&&ALL.find(q=>q!==o&&q.status!=="Storniert"&&[q.nr,q.auftragNr].filter(Boolean).some(n=>nrs.includes(n)));
+   setPruef(o,"dup",d?(d.nr===o.nr?(o.belegArt&&o.belegArt!=="Lieferschein"?o.belegArt:"Lieferschein")+" "+o.nr+" ist schon vorhanden":"Auftrag "+(o.auftragNr||o.nr)+" ist schon vorhanden"+(d.belegArt?" (als "+d.belegArt+")":"")):"");}
   setPruef(o,"adr",o.c?"":"Adresse nicht gefunden");
   if(OPENSTAT.includes(o.status))o.status=o.pruef.length?"In Prüfung":"Noch nicht disponiert";
 }
@@ -964,7 +965,7 @@ function releaseFromTour(o,t,txt){o.status="Noch nicht disponiert";o.tourId=null
 let sample=null;
 const aiEl=document.getElementById("aiState");
 aiEl.textContent="Texterkennung wird verbunden …";
-Promise.resolve(window.claude?.use?.("sample")).then(s=>{sample=s;aiEl.textContent=s?"Texterkennung bereit: Claude liest Lieferscheine aus (Fotos, Scans, PDFs).":"Texterkennung hier nicht verfügbar. Öffne die Seite in Claude oder trage Aufträge manuell ein."}).catch(()=>{aiEl.textContent="Texterkennung hier nicht verfügbar."});
+Promise.resolve(window.claude?.use?.("sample")).then(s=>{sample=s;aiEl.textContent=s?"Texterkennung bereit: Claude liest Lieferscheine, Kommissionierscheine und Aufträge aus (Fotos, Scans, PDFs – auch mehrere in einer Datei).":"Texterkennung hier nicht verfügbar. Öffne die Seite in Claude oder trage Aufträge manuell ein."}).catch(()=>{aiEl.textContent="Texterkennung hier nicht verfügbar."});
 setTimeout(()=>{if(!sample&&/verbunden/.test(aiEl.textContent))aiEl.textContent="Texterkennung hier nicht verfügbar. Öffne die Seite in Claude oder trage Aufträge manuell ein."},11000);
 const UNIT=[[/^(europalette|euro-palette|europal|paletten?|pal\.?|pal)$/i,"Pal."],[/^(stück|stk\.?|st\.?)$/i,"Stk."],[/^(säcke?|sack|sck)$/i,"Sack"],[/^(big ?bags?|bb)$/i,"BigBag"],[/^(tonnen?|to|t)$/i,"t"],[/^(qm|m2|m²)$/i,"m²"],[/^(lfm|lfdm|m)$/i,"m"],[/^(kg)$/i,"kg"]];
 const unitShort=u=>{u=String(u||"").trim();for(const[r,v]of UNIT)if(r.test(u))return v;return u};
@@ -975,15 +976,32 @@ function shortWare(pos,kurz){
   if(parts.length)return parts.slice(0,3).join(" · ")+(parts.length>3?" +"+(parts.length-3)+" weitere":"");
   return String(kurz||"").slice(0,60);
 }
-const PROMPT='Du liest Lieferscheine eines Baustoff-Großhändlers am Niederrhein aus. Antworte NUR mit JSON in genau dieser Form: {"lieferscheine":[{"nr":"","datum":"YYYY-MM-DD oder leer","lieferdatum":"YYYY-MM-DD oder leer","kunde":"","typ":"gewerbe oder privat","baustelle":"","strasse":"","hausnummer":"","plz":"","ort":"","kran":false,"stapler":false,"telefon":"","positionen":[{"artikel":"","menge":0,"einheit":"","kurz":""}],"ware_kurz":"","paletten":0,"gewicht_t":0,"gewicht_geschaetzt":false,"zeitfenster":"","hinweise":"","lat":0,"lon":0}]}. Regeln: Nimm die LIEFERadresse bzw. Baustelle, nicht die Rechnungsadresse. strasse ohne Hausnummer, hausnummer separat. baustelle: Bezeichnung der Baustelle bzw. des Bauvorhabens (z. B. "Neubau Grundschule Eick-West", "EFH Müller"), sonst leer. lieferdatum: gewünschter Liefertermin (auch handschriftlich, z. B. "Lieferung 24.11."), nicht das Lieferscheindatum; Jahr ergänzen, wenn es fehlt. kran: true, wenn Kranentladung verlangt ist. stapler: true, wenn ein Mitnahmestapler verlangt ist. gewicht_t ist das Gesamtgewicht in Tonnen laut Dokument; steht keins drauf, schätze es aus den Positionen mit üblichen Baustoffgewichten und setze gewicht_geschaetzt auf true. zeitfenster z. B. "bis 10:00" oder "08:00–12:00", sonst leer. hinweise z. B. Kran nötig, Anruf vorher. positionen[].kurz: Menge + Einheit + Warenart in höchstens 3 Wörtern, ohne Maße, Farben oder Artikelnummern (z. B. "6 Pal. Pflaster", "48 Sack Zement", "40 Stk. Bordstein", "1 BigBag Splitt"). paletten: Anzahl Kranhübe beim Abladen, also Paletten, BigBags oder Bunde, die einzeln vom LKW gehoben werden (Sackware auf Paletten zählt als Paletten, mindestens 1). ware_kurz: die kurzen Positionen mit " · " verbunden, höchstens 3, danach "+N weitere". lat/lon: ungefähre Koordinaten der Lieferadresse (mindestens Ortsmitte). Mehrere Lieferscheine im Dokument = mehrere Einträge. Unlesbares leer lassen, nichts erfinden.';
+const PROMPT='Du liest Belege eines Baustoff-Großhändlers am Niederrhein aus: Lieferscheine, Kommissionierscheine (Pick-/Ladelisten), Aufträge bzw. Auftragsbestätigungen, Bestellungen oder Abholscheine. Jeder Beleg steht für eine Lieferung, die disponiert werden soll – egal welche Belegart. Antworte NUR mit JSON in genau dieser Form: {"lieferscheine":[{"art":"Lieferschein, Kommissionierschein, Auftrag oder Sonstiges","nr":"","auftragsnr":"","seite":1,"datum":"YYYY-MM-DD oder leer","lieferdatum":"YYYY-MM-DD oder leer","kunde":"","typ":"gewerbe oder privat","baustelle":"","strasse":"","hausnummer":"","plz":"","ort":"","kran":false,"stapler":false,"telefon":"","positionen":[{"artikel":"","menge":0,"einheit":"","kurz":""}],"ware_kurz":"","paletten":0,"gewicht_t":0,"gewicht_geschaetzt":false,"zeitfenster":"","hinweise":"","lat":0,"lon":0}]}. Regeln: Nimm die LIEFERadresse bzw. Baustelle, nicht die Rechnungsadresse. strasse ohne Hausnummer, hausnummer separat. baustelle: Bezeichnung der Baustelle bzw. des Bauvorhabens (z. B. "Neubau Grundschule Eick-West", "EFH Müller"), sonst leer. lieferdatum: gewünschter Liefertermin (auch handschriftlich, z. B. "Lieferung 24.11."), nicht das Lieferscheindatum; Jahr ergänzen, wenn es fehlt. kran: true, wenn Kranentladung verlangt ist. stapler: true, wenn ein Mitnahmestapler verlangt ist. gewicht_t ist das Gesamtgewicht in Tonnen laut Dokument; steht keins drauf, schätze es aus den Positionen mit üblichen Baustoffgewichten und setze gewicht_geschaetzt auf true. zeitfenster z. B. "bis 10:00" oder "08:00–12:00", sonst leer. hinweise z. B. Kran nötig, Anruf vorher. positionen[].kurz: Menge + Einheit + Warenart in höchstens 3 Wörtern, ohne Maße, Farben oder Artikelnummern (z. B. "6 Pal. Pflaster", "48 Sack Zement", "40 Stk. Bordstein", "1 BigBag Splitt"). paletten: Anzahl Kranhübe beim Abladen, also Paletten, BigBags oder Bunde, die einzeln vom LKW gehoben werden (Sackware auf Paletten zählt als Paletten, mindestens 1). ware_kurz: die kurzen Positionen mit " · " verbunden, höchstens 3, danach "+N weitere". lat/lon: ungefähre Koordinaten der Lieferadresse (mindestens Ortsmitte). nr: die Nummer des Belegs selbst (Lieferschein-, Kommissions- bzw. Auftragsnummer). auftragsnr: die Auftrags- bzw. Bestellnummer, auf die sich der Beleg bezieht (auf Lieferscheinen und Kommissionierscheinen meist als „Auftrag“, „Auftrags-Nr.“, „AB-Nr.“ oder „Vorgang“ angegeben), sonst gleich nr. seite: Seitennummer, auf der der Beleg beginnt. Kommissionierscheine haben oft keine eigene Lieferadresse: dann die Lieferadresse bzw. den Kunden nehmen, die darauf stehen, sonst leer lassen. Eine Datei kann viele Belege enthalten, auch gemischt: jeder Beleg = ein eigener Eintrag. Gehören mehrere Belege zur SELBEN Lieferung (gleiche Auftragsnummer, z. B. Kommissionierschein und Lieferschein zum selben Auftrag, oder ein Beleg über mehrere Seiten), fasse sie zu EINEM Eintrag zusammen und nimm als art „Lieferschein“, wenn einer dabei ist. Leere Seiten, Deckblätter, AGB oder Rechnungen ohne Lieferung weglassen. Unlesbares leer lassen, nichts erfinden.';
 async function toJpeg(blob,max=1800){let b;try{b=await createImageBitmap(blob,{imageOrientation:"from-image"})}catch(e){b=await createImageBitmap(blob)}const s=Math.min(1,max/Math.max(b.width,b.height));const cv=document.createElement("canvas");cv.width=Math.round(b.width*s);cv.height=Math.round(b.height*s);cv.getContext("2d").drawImage(b,0,0,cv.width,cv.height);return new Promise(r=>cv.toBlob(r,"image/jpeg",.85))}
-async function pdfParts(f){
+const PDF_MAX_SEITEN=60;
+/* PDF Seite für Seite: Text, wenn vorhanden; eingescannte Seiten (ohne Text) als Bild */
+async function pdfSeiten(f){
   if(!window.pdfjsLib)throw new Error("PDF-Leser nicht geladen – bitte als Foto hochladen");
-  const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;let text="";const imgs=[];
-  for(let p=1;p<=Math.min(pdf.numPages,4);p++){const pg=await pdf.getPage(p);const tc=await pg.getTextContent();const tx=tc.items.map(i=>i.str).join(" ");text+="\n--- Seite "+p+" ---\n"+tx;
-    if(tx.trim().length<40){const vp=pg.getViewport({scale:2});const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;imgs.push(await new Promise(r=>cv.toBlob(r,"image/jpeg",.85)))}}
-  return{text:text.replace(/\s+\n/g,"\n").trim().length>60?text:"",imgs};
+  const pdf=await pdfjsLib.getDocument({data:await f.arrayBuffer()}).promise;const seiten=[];
+  for(let p=1;p<=Math.min(pdf.numPages,PDF_MAX_SEITEN);p++){const pg=await pdf.getPage(p);const tc=await pg.getTextContent();const tx=tc.items.map(i=>i.str).join(" ").replace(/\s+/g," ").trim();let img=null;
+    if(tx.length<40){const vp=pg.getViewport({scale:2});const cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;img=await new Promise(r=>cv.toBlob(r,"image/jpeg",.85))}
+    seiten.push({nr:p,text:tx.length>=40?tx:"",img})}
+  return{seiten,gesamt:pdf.numPages};
 }
+/* Seiten in Pakete teilen: höchstens 4 Seiten bzw. 14 000 Zeichen und 4 Bilder je Anfrage */
+function seitenPakete(seiten){const P=[];let cur=[],len=0,bil=0;
+  seiten.forEach(s=>{const l=s.text.length,b=s.img?1:0;if(cur.length&&(cur.length>=4||len+l>14000||bil+b>4)){P.push(cur);cur=[];len=0;bil=0}cur.push(s);len+=l;bil+=b});
+  if(cur.length)P.push(cur);return P}
+/* Gleiche Lieferung (gleiche Auftrags- bzw. Belegnummer) aus verschiedenen Paketen/Belegen zusammenführen */
+const belegKey=x=>String(x.auftragsnr||x.nr||"").replace(/\s+/g,"").toLowerCase();
+function belegeZusammen(liste){const out=[],map={};
+  liste.forEach(x=>{const k=belegKey(x);const a=k&&map[k];if(!a){out.push(x);if(k)map[k]=x;return}
+    for(const f in x){const v=x[f];if(f==="positionen"){if(!(a.positionen||[]).length&&(v||[]).length)a.positionen=v;continue}
+      if(a[f]===undefined||a[f]===""||a[f]===0||a[f]===null||a[f]===false)a[f]=v}
+    if(/lieferschein/i.test(x.art||"")){a.art="Lieferschein";if(x.nr)a.nr=x.nr}
+    a.zusammen=(a.zusammen||1)+1});
+  return out}
+const belegArt=a=>/liefer/i.test(a||"")?"Lieferschein":/kommission|pick|lade/i.test(a||"")?"Kommissionierschein":/auftrag|bestell|ab\b/i.test(a||"")?"Auftrag":"";
 async function ask(input,opts){
   if(typeof sample.json==="function"){const r=await sample.json(input,opts);if(r&&typeof r==="object")return r}
   const r=await sample(input,opts);const t=typeof r==="string"?r:r&&r.text;const m=/\{[\s\S]*\}/.exec(t||"");if(!m)throw new Error("Keine Daten erkannt");return JSON.parse(m[0]);
@@ -994,18 +1012,31 @@ async function scanFiles(files,isTest){
   for(const f of files){
     const row=document.createElement("p");row.className="scanrow";row.innerHTML='<b>'+esc(f.name)+'</b> · wird gelesen …';log.prepend(row);
     try{
-      let images=[],text="";
-      if(f.type==="application/pdf"){const p=await pdfParts(f);text=p.text;images=p.imgs}
-      else if(f.type.startsWith("image/"))images=[await toJpeg(f)];
-      else throw new Error("Nur Fotos oder PDFs");
       const lim=sample.limits?await sample.limits():{images:true};
-      if(images.length&&lim&&lim.images===false&&!text)throw new Error("Bilder werden hier nicht unterstützt");
-      const res=await ask(text?PROMPT+"\n\nText aus dem PDF:\n"+text.slice(0,12000):PROMPT,{images:text?[]:images,modelTier:"default"});
-      const ls=(res.lieferscheine||[res]).filter(x=>x&&(x.kunde||x.ort||x.strasse));
-      if(!ls.length)throw new Error("Kein Lieferschein erkannt");
-      const doc=await storeFile(f);
-      for(const x of ls){const o=mkOrder({nr:x.nr||"",kunde:x.kunde||"",typ:x.typ,bsName:x.baustelle||"",lieferdatum:/^\d{4}-\d{2}-\d{2}$/.test(x.lieferdatum||"")?x.lieferdatum:parseLD(x.hinweise),positionen:(x.positionen||[]).map(p=>({menge:+p.menge||0,einheit:p.einheit||"",artikel:p.artikel||""})),fz:{kran:!!x.kran||/kran/i.test(x.hinweise||""),stapler:!!x.stapler,info:""},adresse:[[x.strasse,x.hausnummer].filter(Boolean).join(" "),[x.plz,x.ort].filter(Boolean).join(" ")].filter(Boolean).join(", "),ort:x.ort||"",ware:shortWare(x.positionen||[],x.ware_kurz),wareLang:(x.positionen||[]).map(p=>[p.menge,p.einheit,p.artikel].filter(Boolean).join(" ")).join("\n"),gew:+x.gewicht_t||0,pal:Math.max(1,parseInt(x.paletten)||palGuess(x.positionen)),geschaetzt:!!x.gewicht_geschaetzt,zeit:x.zeitfenster||"",hinweis:[x.hinweise,x.telefon&&("Tel. "+x.telefon)].filter(Boolean).join(" · "),lat:x.lat,lon:x.lon,doc,src:"Scan"});await intake(o)}
-      {const np=ALL.slice(-ls.length).filter(o=>o.status==="In Prüfung").length;row.innerHTML='<b>'+esc(f.name)+'</b> · ✓ '+ls.length+' Lieferschein'+(ls.length>1?"e":"")+' übernommen'+(np?' – <b>'+np+' zur Prüfung</b> (Tab „Aufträge“)':'');}
+      /* Anfragen je Datei: Foto = eine Anfrage; PDF = je Paket von Seiten eine Anfrage */
+      const anfragen=[];let hinweisSeiten="";
+      if(f.type==="application/pdf"){const {seiten,gesamt}=await pdfSeiten(f);
+        if(gesamt>PDF_MAX_SEITEN)hinweisSeiten=' <span class="note" style="display:inline">(nur die ersten '+PDF_MAX_SEITEN+' von '+gesamt+' Seiten gelesen)</span>';
+        seitenPakete(seiten).forEach(pk=>{const txt=pk.filter(x=>x.text).map(x=>"--- Seite "+x.nr+" ---\n"+x.text).join("\n");const bild=pk.filter(x=>x.img);
+          anfragen.push({von:pk[0].nr,bis:pk[pk.length-1].nr,images:bild.map(x=>x.img),
+            prompt:PROMPT+"\n\nDies sind die Seiten "+pk[0].nr+(pk.length>1?" bis "+pk[pk.length-1].nr:"")+" der Datei."+(txt?"\n\nText aus dem PDF:\n"+txt:"")+(bild.length?"\n\nAls Bild beigefügt (eingescannt): Seite "+bild.map(x=>x.nr).join(", ")+".":"")})})}
+      else if(f.type.startsWith("image/"))anfragen.push({images:[await toJpeg(f)],prompt:PROMPT});
+      else throw new Error("Nur Fotos oder PDFs");
+      if(!anfragen.length)throw new Error("Datei ist leer");
+      let roh=[],fehl=0,letzt=null;
+      for(let i=0;i<anfragen.length;i++){const q=anfragen[i];
+        if(anfragen.length>1)row.innerHTML='<b>'+esc(f.name)+'</b> · wird gelesen … Seite '+q.von+'–'+q.bis+' ('+(i+1)+' von '+anfragen.length+')';
+        if(q.images.length&&lim&&lim.images===false&&!/Text aus dem PDF/.test(q.prompt)){fehl++;letzt=new Error("Bilder werden hier nicht unterstützt");continue}
+        try{const res=await ask(q.prompt,{images:lim&&lim.images===false?[]:q.images,modelTier:"default"});
+          roh.push(...(res.lieferscheine||res.belege||[res]).filter(x=>x&&(x.kunde||x.ort||x.strasse||x.nr||x.auftragsnr)))}
+        catch(e){fehl++;letzt=e;if(e.code==="rate_limited"||e.code==="not_granted")break}}
+      const ls=belegeZusammen(roh).filter(x=>x.kunde||x.ort||x.strasse);
+      if(!ls.length)throw letzt||new Error("Kein Beleg erkannt (Lieferschein, Kommissionierschein oder Auftrag)");
+      const doc=await storeFile(f);const neu=[];
+      for(const x of ls){const o=mkOrder({nr:x.nr||x.auftragsnr||"",auftragNr:x.auftragsnr&&x.auftragsnr!==x.nr?String(x.auftragsnr):"",belegArt:belegArt(x.art),docSeite:f.type==="application/pdf"&&+x.seite>0?+x.seite:0,kunde:x.kunde||"",typ:x.typ,bsName:x.baustelle||"",lieferdatum:/^\d{4}-\d{2}-\d{2}$/.test(x.lieferdatum||"")?x.lieferdatum:parseLD(x.hinweise),positionen:(x.positionen||[]).map(p=>({menge:+p.menge||0,einheit:p.einheit||"",artikel:p.artikel||""})),fz:{kran:!!x.kran||/kran/i.test(x.hinweise||""),stapler:!!x.stapler,info:""},adresse:[[x.strasse,x.hausnummer].filter(Boolean).join(" "),[x.plz,x.ort].filter(Boolean).join(" ")].filter(Boolean).join(", "),ort:x.ort||"",ware:shortWare(x.positionen||[],x.ware_kurz),wareLang:(x.positionen||[]).map(p=>[p.menge,p.einheit,p.artikel].filter(Boolean).join(" ")).join("\n"),gew:+x.gewicht_t||0,pal:Math.max(1,parseInt(x.paletten)||palGuess(x.positionen)),geschaetzt:!!x.gewicht_geschaetzt,zeit:x.zeitfenster||"",hinweis:[x.hinweise,x.telefon&&("Tel. "+x.telefon)].filter(Boolean).join(" · "),lat:x.lat,lon:x.lon,doc,src:"Scan"+(belegArt(x.art)&&belegArt(x.art)!=="Lieferschein"?" ("+belegArt(x.art)+")":"")});neu.push(await intake(o))}
+      {const np=neu.filter(o=>o.status==="In Prüfung").length,arten={};neu.forEach(o=>{const a=o.belegArt||"Lieferschein";arten[a]=(arten[a]||0)+1});
+        const PL={Lieferschein:"Lieferscheine",Kommissionierschein:"Kommissionierscheine",Auftrag:"Aufträge"};
+        row.innerHTML='<b>'+esc(f.name)+'</b> · ✓ '+Object.entries(arten).map(([a,n])=>n+" "+(n===1?a:PL[a]||a)).join(", ")+' übernommen und im Planer verteilt'+(np?' – <b>'+np+' zur Prüfung</b> (Tab „Aufträge“)':'')+(fehl?' · <span style="color:var(--red)">'+fehl+' Teil'+(fehl===1?'':'e')+' nicht lesbar</span>':'')+hinweisSeiten;}
       renderPlan();
     }catch(e){row.innerHTML='<b>'+esc(f.name)+'</b> · <span style="color:var(--red)">'+esc(e.code==="rate_limited"?"Zu viele Anfragen, bitte kurz warten":e.code==="not_granted"?"Texterkennung nicht freigegeben":e.message||"Fehler beim Lesen")+'</span>'}
   }
@@ -1529,12 +1560,12 @@ async function openOrder(id){
   md.innerHTML='<div class="mhead"><div><p class="note" style="margin:0">Auftrag '+aid(o)+(o.demo?' · Demo':'')+' · angelegt '+esc(o.createdAt?new Date(o.createdAt).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"}):"–")+(o.createdBy?' von '+esc(who(o.createdBy)):'')+'</p><h2 style="font-size:28px">'+esc(o.nr?"Lieferschein "+o.nr:"Auftrag")+'</h2><p style="margin:6px 0 0">'+stPill(o.status)+' '+(t?'<a href="#" data-t="'+t.id+'" style="color:var(--blue)">Tour #'+t.id+' · '+esc(deD(t.date))+'</a>':'')+'</p></div><button class="btn ghost sm" id="mClose" style="flex:none">Schließen ✕</button></div>'+
    (ro?'<div class="hint warn" style="margin-top:12px"><div>🔒 Wird gerade von <b>'+esc(who(lk.by))+'</b> bearbeitet. Du kannst den Auftrag nur ansehen.</div></div>':'')+
    ((o.pruef||[]).length?'<div class="hint over" style="margin-top:12px;display:block"><b>Zur Prüfung:</b><ul style="margin:6px 0 0;padding-left:18px">'+o.pruef.map(p=>'<li>'+esc(p.t)+'</li>').join("")+'</ul>'+(o.pruef.some(p=>p.k==="dup")?'<label class="sw" style="color:inherit;font-weight:400;margin:8px 0 0">Kein Duplikat – Auftrag behalten<input type="checkbox" id="o_dupok"'+dis+'></label>':'')+'</div>':'')+
-   '<div class="grp"><h4>Auftrag</h4><div class="params">'+inp("nr","Lieferscheinnummer",o.nr)+'<div><label for="o_status">Status</label><select id="o_status"'+dis+'>'+STATI.map(s=>'<option'+(s===o.status?" selected":"")+'>'+s+'</option>').join("")+'</select></div>'+inp("kunde","Kunde",o.kunde)+'<div><label>Ursprungsstandort</label><input value="'+esc(sto(o.ursprung)?sto(o.ursprung).name:o.ursprung)+'" disabled></div><div><label for="o_sto">Zuständiger Standort</label><select id="o_sto" disabled title="Ein anderer Standort geht nur über „Vorschlagen“">'+STO.map(s=>'<option value="'+s.id+'"'+(s.id===o.sto?" selected":"")+'>'+esc(s.name)+'</option>').join("")+'</select>'+(t?'<span class="note">In Tour – erst aus der Tour nehmen</span>':'<span class="note">Anderer Standort nur über „Vorschlagen“ – der Standort muss zustimmen.</span>')+'</div></div></div>'+
+   '<div class="grp"><h4>Auftrag</h4><div class="params">'+inp("nr",(o.belegArt&&o.belegArt!=="Lieferschein"?o.belegArt+"-Nr.":"Lieferscheinnummer"),o.nr)+(o.auftragNr||o.belegArt?'<div><label>Beleg</label><input value="'+esc([o.belegArt,o.auftragNr&&("Auftrag "+o.auftragNr)].filter(Boolean).join(" · "))+'" disabled></div>':'')+'<div><label for="o_status">Status</label><select id="o_status"'+dis+'>'+STATI.map(s=>'<option'+(s===o.status?" selected":"")+'>'+s+'</option>').join("")+'</select></div>'+inp("kunde","Kunde",o.kunde)+'<div><label>Ursprungsstandort</label><input value="'+esc(sto(o.ursprung)?sto(o.ursprung).name:o.ursprung)+'" disabled></div><div><label for="o_sto">Zuständiger Standort</label><select id="o_sto" disabled title="Ein anderer Standort geht nur über „Vorschlagen“">'+STO.map(s=>'<option value="'+s.id+'"'+(s.id===o.sto?" selected":"")+'>'+esc(s.name)+'</option>').join("")+'</select>'+(t?'<span class="note">In Tour – erst aus der Tour nehmen</span>':'<span class="note">Anderer Standort nur über „Vorschlagen“ – der Standort muss zustimmen.</span>')+'</div></div></div>'+
    '<div class="grp"><h4>Baustelle</h4><div class="params"><div style="grid-column:1/-1"><label for="o_bs">Zuordnung</label><select id="o_bs"'+dis+'>'+(b?'<option value="'+esc(b.id)+'" selected>'+esc(bsLabel(b))+' ('+esc(b.id)+')</option>':'<option value="" selected>– bitte wählen –</option>')+bsOpts.filter(c=>!b||c.b.id!==b.id).map(c=>'<option value="'+esc(c.b.id)+'">'+esc(bsLabel(c.b))+' · '+c.s+' %</option>').join("")+'<option value="__neu">+ Neue Baustelle anlegen</option></select><div id="o_bsvm">'+bsVm(o)+'</div></div>'+inp("bsName","Baustellenname",o.bsName,"text",'placeholder="z. B. EFH Müller, Grundschule Eick-West"')+'</div></div>'+
    '<div class="grp"><h4>Lieferadresse</h4><div class="params">'+inp("str","Straße",o.strasse)+inp("hnr","Hausnummer",o.hausnr)+inp("plz","PLZ",o.plz)+inp("ort","Ort",o.ortName||o.ort)+'</div><p class="note">'+(o.c?'Geokoordinaten: '+o.c.map(x=>(+x).toFixed(5)).join(", ")+(o.geo==="tomtom"?' (TomTom, Hausnummer genau)':' (Ortsmitte)'):'Keine Geokoordinaten')+'</p></div>'+
    '<div class="grp"><h4>Lieferung</h4><div class="params">'+inp("ld","Lieferdatum",o.lieferdatum,"date")+inp("zeit","Lieferzeitfenster",o.zeit,"text",'placeholder="z. B. bis 10:00"')+inp("gew","Gesamtgewicht t",+o.gew||0,"number",'step="0.01"')+inp("pal","Paletten / Kranhübe",palOf(o),"number",'min="1" step="1"')+'</div><label for="o_pos">Materialpositionen (eine pro Zeile: Menge Einheit Artikel)</label><textarea id="o_pos" rows="4"'+dis+'>'+esc(posText(o.positionen)||o.wareLang||"")+'</textarea></div>'+
    '<div class="grp"><h4>Benötigte Fahrzeugeigenschaften</h4><label class="sw" style="color:var(--ink);font-weight:400;margin:8px 0 0">Ladekran nötig<input type="checkbox" id="o_kran"'+(o.fz&&o.fz.kran?" checked":"")+dis+'></label><label class="sw" style="color:var(--ink);font-weight:400;margin:8px 0 0">Mitnahmestapler nötig<input type="checkbox" id="o_stap"'+(o.fz&&o.fz.stapler?" checked":"")+dis+'></label>'+inp("fzi","Weitere Anforderungen",o.fz&&o.fz.info,"text",'placeholder="z. B. max. 7,5 t Zufahrt, kein Sattelzug"')+'</div>'+
-   '<div class="grp"><h4>Besondere Lieferhinweise</h4><textarea id="o_hin" rows="3"'+dis+'>'+esc(o.hinweis||"")+'</textarea>'+(o.doc&&o.doc.url?'<p style="margin:8px 0 0"><a href="'+esc(o.doc.url)+'" target="_blank" rel="noopener" style="color:var(--blue)">📎 Lieferschein öffnen ('+esc(o.doc.name)+')</a></p>':'')+'</div>'+
+   '<div class="grp"><h4>Besondere Lieferhinweise</h4><textarea id="o_hin" rows="3"'+dis+'>'+esc(o.hinweis||"")+'</textarea>'+(o.doc&&o.doc.url?'<p style="margin:8px 0 0"><a href="'+esc(o.doc.url+(o.docSeite>1&&!/#/.test(o.doc.url)?"#page="+o.docSeite:""))+'" target="_blank" rel="noopener" style="color:var(--blue)">📎 '+esc(o.belegArt||"Lieferschein")+' öffnen ('+esc(o.doc.name)+(o.docSeite?', Seite '+o.docSeite:'')+')</a></p>':'')+'</div>'+
    '<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center">Änderungsverlauf ('+(o.hist||[]).length+')</summary><ul class="tlist">'+([...(o.hist||[])].reverse().map(h=>'<li><span class="note" style="flex:none;min-width:120px">'+esc(new Date(h.at).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"}))+'</span><span>'+esc(h.txt)+'</span><span class="note" style="flex:none">'+esc(who(h.by))+'</span></li>').join("")||'<li class="note">Noch keine Einträge (Altauftrag).</li>')+'</ul></details>'+
    '<div id="oMsg"></div><div class="row" style="margin-top:20px;justify-content:flex-end;flex-wrap:wrap">'+(OPENSTAT.concat(["Zur Freigabe","Freigegeben","In Tour eingeplant"]).includes(o.status)?'<button class="btn ghost" id="oProp" style="flex:none;margin-right:auto">↗ Anderem Standort vorschlagen</button>':'')+'<button class="btn ghost" id="oCancel" style="flex:none">'+(ro?"Schließen":"Abbrechen")+'</button>'+(ro?'':'<button class="btn" id="oSave" style="flex:none">Sichern</button>')+'</div>';
   ov.classList.add("show");
@@ -1647,7 +1678,7 @@ function renderAcct(){renderGruss();
   document.getElementById("acctDot").style.cssText=m?dotS(sto(m).col):PROF.sto?"background:var(--blue)":"background:var(--mut)";
   const w=document.getElementById("mineWrap");w.hidden=!m;document.getElementById("mineSw").checked=MINE();
   document.getElementById("mineLbl").textContent="Nur "+(m?stoName(m):"mein Standort");
-  document.getElementById("acctMenu").innerHTML=PROF.sto?'<p class="note" style="margin:2px 4px 8px">Angemeldet als<br><b style="color:var(--ink)">'+(m?"Standort "+esc(stoName(m)):"Zentrale – alle Standorte")+'</b>'+(PROF.remember?'<br>bleibt gespeichert':'<br>nur bis zum Schließen')+'</p>'+(m?'<label class="sw" style="color:var(--ink);font-weight:400;margin:0 4px">Nur Daten von '+esc(stoName(m))+'<input type="checkbox" id="mOnly"'+(MINE()?" checked":"")+'></label>':'')+(DN()==="default"?'<button class="mi" data-acct="notif">🔔 Desktop-Benachrichtigungen einschalten</button>':'')+'<button class="mi" data-acct="switch">Standort wechseln</button><button class="mi" data-acct="logout">Abmelden</button>':'<button class="mi" data-acct="switch">Anmelden</button>';
+  document.getElementById("acctMenu").innerHTML=PROF.sto?'<p class="note" style="margin:2px 4px 8px">Angemeldet als<br><b style="color:var(--ink)">'+(m?"Standort "+esc(stoName(m)):"Zentrale – alle Standorte")+'</b>'+(PROF.remember?'<br>bleibt gespeichert':'<br>nur bis zum Schließen')+'</p>'+(m?'<label class="sw" style="color:var(--ink);font-weight:400;margin:0 4px">Nur Daten von '+esc(stoName(m))+'<input type="checkbox" id="mOnly"'+(MINE()?" checked":"")+'></label>':'')+(DN()==="default"?'<button class="mi" data-acct="notif">🔔 Desktop-Benachrichtigungen einschalten</button>':'')+'<button class="mi" data-acct="switch">Standort wechseln</button>'+(window.SW_CLOUD&&SW_CLOUD.passwortAendern?'<button class="mi" data-acct="pw">🔑 Passwort ändern</button>':'')+'<button class="mi" data-acct="logout">Abmelden</button>':'<button class="mi" data-acct="switch">Anmelden</button>';
 }
 function enforceMine(){
   const m=myS(),on=MINE();document.body.classList.toggle("mine",on);
@@ -1657,7 +1688,7 @@ function enforceMine(){
 }
 document.getElementById("lGrid").addEventListener("click",e=>{const b=e.target.closest("[data-login]");if(b)doLogin(b.dataset.login)});
 document.getElementById("acctBtn").onclick=e=>{e.stopPropagation();const mm=document.getElementById("acctMenu");renderAcct();mm.hidden=!mm.hidden;document.getElementById("acctBtn").setAttribute("aria-expanded",String(!mm.hidden))};
-document.getElementById("acctMenu").addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("[data-acct]");if(!b)return;document.getElementById("acctMenu").hidden=true;if(b.dataset.acct==="logout")doLogout();else if(b.dataset.acct==="notif")deskAn();else showLogin()});
+document.getElementById("acctMenu").addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("[data-acct]");if(!b)return;document.getElementById("acctMenu").hidden=true;if(b.dataset.acct==="logout")doLogout();else if(b.dataset.acct==="notif")deskAn();else if(b.dataset.acct==="pw")SW_CLOUD.passwortAendern();else showLogin()});
 document.getElementById("acctMenu").addEventListener("change",e=>{if(e.target.id==="mOnly")setOnly(e.target.checked)});
 document.addEventListener("click",()=>{const mm=document.getElementById("acctMenu");if(mm)mm.hidden=true});
 document.getElementById("mineSw").onchange=e=>setOnly(e.target.checked);
