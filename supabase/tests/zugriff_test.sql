@@ -95,6 +95,21 @@ select test.verboten($$update public.profile set standort = 'moe' where id = aut
 update public.profile set nur_mein_standort = true where id = auth.uid();
 select test.ok((select nur_mein_standort from public.profile where id = auth.uid()), 'Schalter „Nur mein Standort“ ist speicherbar');
 
+-- ---------------- Fahrer über Standorte hinweg ----------------
+insert into public.fahrer (id, daten) values ('fa1', '{"sto":"goc","name":"Fahrer Goch"}');
+select test.verboten($$insert into public.fahrer (id, daten) values ('fa2', '{"sto":"moe","name":"X"}')$$,
+                     'Goch darf keinen Fahrer für Moers anlegen');
+select test.als('00000000-0000-0000-0000-00000000000b');
+select test.ok((select count(*) from public.fahrer where id = 'fa1') = 1, 'Moers sieht den Fahrer aus Goch');
+update public.fahrzeuge set daten = daten || '{"fahrerId":"fa1","fahrer":"Fahrer Goch"}' where id = 'moe0';
+select test.ok((select daten->>'fahrerId' from public.fahrzeuge where id = 'moe0') = 'fa1', 'Moers kann den Goch-Fahrer seinem LKW zuteilen');
+select test.verboten($$update public.fahrer set daten = daten || '{"name":"Y"}' where id = 'fa1'$$, 'Moers darf den Goch-Fahrer nicht ändern');
+select test.verboten($$delete from public.fahrer where id = 'fa1'$$, 'Moers darf den Goch-Fahrer nicht löschen');
+insert into public.fahrer (id, daten) values ('fa3', '{"sto":"moe","name":"Fahrer Moers"}');
+select test.ok((select sto from public.fahrer where id = 'fa3') = 'moe', 'Fahrer gehört automatisch zu seinem Heimat-Standort');
+select test.als('00000000-0000-0000-0000-00000000000c');
+select test.ok((select count(*) from public.fahrzeuge where id = 'moe0') = 0, 'Goch sieht den Moers-LKW trotzdem nicht');
+
 -- ---------------- Neuer Nutzer ohne Standort ----------------
 select test.als('00000000-0000-0000-0000-00000000000d');
 select test.ok((select count(*) from public.fahrzeuge) = 0, 'Nutzer ohne Standort sieht nichts');
@@ -216,6 +231,7 @@ reset role;
 set local role anon;
 select test.als(null);
 select test.verboten($$select * from public.auftraege$$, 'Nicht angemeldete Besucher sehen keine Aufträge');
+select test.verboten($$select * from public.fahrer$$, 'Nicht angemeldete Besucher sehen keine Fahrer');
 select test.verboten($$select public.sperre_holen('o1', 'x', 1000, '{}')$$, 'Nicht angemeldete Besucher können nichts sperren');
 
 reset role;

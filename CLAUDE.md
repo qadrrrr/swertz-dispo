@@ -64,6 +64,8 @@ Plan:
 - Begrüßung oben links: Namen je Standort in `index.html` → `GRUSS_NAMEN` (`all` = Zentrale = Orcun, `moe` = Sebastian; weitere Namen liefert Qadr nach).
 - Archiv: Ansichten `auftraege_aktuell`/`touren_aktuell` (security_invoker) blenden Abgeschlossenes älter als 60 Tage aus; Suche über RPC `archiv_suche`; nichts wird gelöscht. Fehlt die Ansicht, lädt `swertz-cloud.js` die ganze Tabelle.
 - Tournummern: gemeinsamer Zähler `zaehler` (Trigger auf `touren`), im Programm `SW_CLOUD.maxTour()` – verhindert doppelte Nummern zwischen Standorten.
+- Fahrer: eigene Tabelle `fahrer` (Heimat-Standort `sto`; alle Angemeldeten dürfen lesen, ändern nur Heimat-Standort/Zentrale). LKW speichert `fahrerId` (+ Name/Telefon als Kopie). Fahrer jedes Standorts kann jedem LKW zugeteilt werden. Touren halten den Fahrer fest (`fahrer`), vergangene Touren zeigen den damaligen Fahrer.
+- Scan: erkennt Lieferscheine, Kommissionierscheine und Aufträge; PDFs bis 60 Seiten in Paketen; gleiche Auftragsnummer = ein Auftrag.
 - Offen: Lieferscheine (Klärung durch Qadr), Export der Altdaten aus dem Claude-Artefakt.
 
 ## Arbeitsweise
