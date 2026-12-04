@@ -150,7 +150,7 @@ Wie mit den Lieferscheinen weiter verfahren wird, klären Sie noch. Der geschüt
 
 ## Aktualisierung der Datenbank (bei neuen Funktionen)
 
-Manche Neuerungen brauchen eine Ergänzung in der Datenbank, zum Beispiel das **Archiv**, der **gemeinsame Tour-Zähler** und die **Fahrerliste** (Fahrer über Standorte hinweg einteilen). Dann gilt:
+Manche Neuerungen brauchen eine Ergänzung in der Datenbank, zum Beispiel das **Archiv**, der **gemeinsame Tour-Zähler**, die **Fahrerliste** (Fahrer über Standorte hinweg einteilen) und **alle LKW im Fuhrpark für alle Standorte sichtbar**. Dann gilt:
 1. In Supabase links **„SQL Editor“** → **„New query“** öffnen.
 2. Den aktuellen Inhalt von [`supabase/schema.sql`](../supabase/schema.sql) hineinkopieren und auf **„Run“** klicken. Das ist gefahrlos: Bestehende Daten bleiben erhalten.
 3. Danach optional den Zugriffstest ausführen. Am Ende muss „ALLE TESTS BESTANDEN“ stehen.
