@@ -100,6 +100,12 @@ create table if not exists public.fahrzeuge (
   daten jsonb not null default '{}'::jsonb,
   updated_at timestamptz not null default now(), updated_by uuid
 );
+-- Fahrer: gehören zu einem Heimat-Standort, können aber LKW jedes Standorts fahren
+create table if not exists public.fahrer (
+  id text primary key, sto text references public.standorte (id),
+  daten jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now(), updated_by uuid
+);
 create table if not exists public.baustellen (
   id text primary key, sto text references public.standorte (id),
   daten jsonb not null default '{}'::jsonb,
@@ -151,7 +157,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 begin
   new.updated_at := now();
   new.updated_by := auth.uid();
-  if tg_table_name in ('fahrzeuge', 'touren') then
+  if tg_table_name in ('fahrzeuge', 'touren', 'fahrer') then
     new.sto := coalesce(nullif(new.daten->>'sto', ''), nullif(new.daten->>'start', ''), new.sto);
   elsif tg_table_name = 'auftraege' then
     new.sto      := coalesce(nullif(new.daten->>'sto', ''), nullif(new.daten->>'ursprung', ''), new.sto);
@@ -179,6 +185,9 @@ end $$;
 
 drop trigger if exists vorbereiten on public.fahrzeuge;
 create trigger vorbereiten before insert or update on public.fahrzeuge
+  for each row execute function public.zeile_vorbereiten();
+drop trigger if exists vorbereiten on public.fahrer;
+create trigger vorbereiten before insert or update on public.fahrer
   for each row execute function public.zeile_vorbereiten();
 drop trigger if exists vorbereiten on public.baustellen;
 create trigger vorbereiten before insert or update on public.baustellen
@@ -299,6 +308,7 @@ create trigger zaehler_hoch after insert on public.touren
 alter table public.standorte   enable row level security;
 alter table public.profile     enable row level security;
 alter table public.fahrzeuge   enable row level security;
+alter table public.fahrer      enable row level security;
 alter table public.baustellen  enable row level security;
 alter table public.auftraege   enable row level security;
 alter table public.touren      enable row level security;
@@ -307,6 +317,8 @@ alter table public.sperren     enable row level security;
 alter table public.zaehler     enable row level security;
 
 -- Nicht angemeldete Besucher bekommen gar nichts.
+revoke all on public.fahrer from anon;
+grant select, insert, update, delete on public.fahrer to authenticated;
 revoke all on public.standorte, public.profile, public.fahrzeuge, public.baustellen,
               public.auftraege, public.touren, public.vorschlaege, public.sperren from anon;
 
@@ -345,6 +357,18 @@ create policy aendern on public.fahrzeuge for update to authenticated
   using (public.darf(sto)) with check (public.darf(sto));
 drop policy if exists loeschen on public.fahrzeuge;
 create policy loeschen on public.fahrzeuge for delete to authenticated using (public.darf(sto));
+
+-- Fahrer: alle Angemeldeten sehen alle Fahrer (Einteilung über Standorte hinweg);
+-- anlegen, ändern und löschen nur der Heimat-Standort bzw. die Zentrale
+drop policy if exists lesen on public.fahrer;
+create policy lesen on public.fahrer for select to authenticated using (true);
+drop policy if exists anlegen on public.fahrer;
+create policy anlegen on public.fahrer for insert to authenticated with check (public.darf(sto));
+drop policy if exists aendern on public.fahrer;
+create policy aendern on public.fahrer for update to authenticated
+  using (public.darf(sto)) with check (public.darf(sto));
+drop policy if exists loeschen on public.fahrer;
+create policy loeschen on public.fahrer for delete to authenticated using (public.darf(sto));
 
 -- Baustellen: eigener Standort, oder die Baustelle gehört zu einem Auftrag, den ich sehe
 drop policy if exists lesen on public.baustellen;
@@ -468,7 +492,7 @@ grant execute on function public.archiv_suche(text) to authenticated;
 do $$
 declare t text;
 begin
-  foreach t in array array['fahrzeuge','baustellen','auftraege','touren','vorschlaege','sperren','zaehler'] loop
+  foreach t in array array['fahrzeuge','fahrer','baustellen','auftraege','touren','vorschlaege','sperren','zaehler'] loop
     if not exists (select 1 from pg_publication_tables
                     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);

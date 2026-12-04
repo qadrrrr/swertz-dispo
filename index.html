@@ -179,6 +179,13 @@ tbody tr:hover td{background:color-mix(in srgb,var(--pan2) 70%,transparent)}
 .veh .top{display:flex;justify-content:space-between;align-items:start;gap:10px}
 .veh .nm{font-size:20px;font-weight:700;letter-spacing:-.02em}
 .veh .sub{color:var(--mut);font-size:14px}
+.veh[role=button]{cursor:pointer}.veh:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.fwahl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--rule);padding-top:12px}
+.fwahl label{margin:0;font-size:15px;font-weight:600;color:var(--ink);flex:none}.fwahl select{flex:1 1 200px;min-height:44px}
+.drvlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-top:12px}
+.drv{background:var(--card);border:1px solid var(--rule);border-radius:var(--r);box-shadow:var(--sh);padding:14px 16px;text-align:left;color:var(--ink);width:100%;display:flex;gap:12px;align-items:center}
+.drv:hover{box-shadow:var(--sh2)}.drv .nm{font-size:17px;font-weight:700}.drv .sub{color:var(--mut);font-size:14px}
+.tag.warnt{background:color-mix(in srgb,var(--red) 12%,var(--card));color:var(--red)}
 .av{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:600;color:#fff;flex:none;font-size:17px}
 .specs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .specs div{background:var(--pan2);border:1px solid var(--rule);border-radius:10px;padding:8px 10px}
@@ -444,6 +451,7 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
 <section class="view band" id="v-fuhrpark">
   <div class="head"><div><h2>Fuhrpark &amp; Fahrer</h2><p class="note" id="fSync"></p></div><button class="btn" id="fAdd">Fahrzeug hinzufügen</button></div>
   <div id="fleet"></div>
+  <section class="stogrp" id="drvBox"><div class="stohead"><div><h3>Fahrer</h3><p class="note" style="margin:2px 0 0">Fahrer gehören zu einem Heimat-Standort, können aber jedem LKW zugeteilt werden – auch an einem anderen Standort.</p></div><button class="btn ghost" id="drvAdd" style="min-height:40px;padding:6px 14px;font-size:15px">+ Fahrer anlegen</button></div><div id="drvList"></div></section>
   <p class="note" style="margin-top:18px">Nutzlast und Verbrauch fließen direkt in den Tourenplaner. Höhe, Länge und Gewicht braucht später das LKW-Routing für Brücken und Durchfahrtsverbote.</p>
 </section>
 </main>
@@ -489,7 +497,15 @@ const AVC=["#0071e3","#ff9500","#34c759","#af52de","#ff2d55","#5856d6","#00c7be"
 const FDEF=[["moe","Moers"],["goc","Goch"],["goc","Goch",2],["kle","Kleve"],["emm","Emmerich"],["vie","Viersen"],["str","Straelen"]].map(([st,n,k=1],i)=>({id:st+(k-1),fahrer:"",tel:"",fs:"CE",bez:"LKW "+n+(st==="goc"?" "+k:""),kennz:"",typ:"Kran-LKW",achsen:3,leer:14,zgg:26,laenge:9.5,breite:2.55,hoehe:3.8,verbrauch:32,kran:true,kranm:0,stapler:false,euro:"Euro 6",status:"aktiv",notiz:"",sto:st,pos:i+1}));
 let FLEET=FDEF.map(f=>({...f})),fdb=null,fState="local";
 try{const x=JSON.parse(localStorage.getItem("sw_fleet")||"null");if(Array.isArray(x)&&x.length)FLEET=x}catch(e){}
-function syncLKW(){LKW.length=0;[...FLEET].sort((a,b)=>(a.pos||0)-(b.pos||0)).forEach(f=>LKW.push({...f,name:(f.bez||"LKW")+" · "+(f.typ||""),fahrer:f.fahrer||"–"}))}
+/* Fahrer: eigene Liste (Sammlung „fahrer“), jeder mit Heimat-Standort; am LKW steht nur, wer ihn gerade fährt (fahrerId).
+   Der Name wird zusätzlich am LKW mitgespeichert, damit ältere Anzeigen weiter funktionieren. */
+let DRIVERS=[],ddb=null,dState="local";
+try{const x=JSON.parse(localStorage.getItem("sw_fahrer")||"null");if(Array.isArray(x))DRIVERS=x}catch(e){}
+const drvById=id=>id&&DRIVERS.find(d=>d.id===id);
+function drvOf(f){const d=drvById(f.fahrerId);if(d)return d;if(f.fahrerId&&dState==="cloud")return null;return f.fahrer?{id:"",name:f.fahrer,tel:f.tel||"",sto:f.sto,alt:true}:null}
+function syncLKW(){LKW.length=0;[...FLEET].sort((a,b)=>(a.pos||0)-(b.pos||0)).forEach(f=>{const d=drvOf(f);LKW.push({...f,name:(f.bez||"LKW")+" · "+(f.typ||""),fahrer:d&&d.name||"–",tel:d?d.tel||"":f.tel||"",fahrerSto:d&&d.sto||""})})}
+/* Wer fuhr die Tour? Vergangene Touren: wie beim letzten Speichern festgehalten; sonst der aktuelle Fahrer des LKW */
+const tourFahrer=t=>t.fahrer&&t.date<iso(today)?t.fahrer:lkwOf(t.lkw).fahrer;
 syncLKW();
 const saveLocal=()=>{try{localStorage.setItem("sw_fleet",JSON.stringify(FLEET))}catch(e){}};
 const fsync=()=>{const el=document.getElementById("fSync");if(el)el.textContent=fState==="cloud"?"Gespeichert in der Cloud – alle mit Zugriff auf diese Seite sehen denselben Fuhrpark.":fState==="loading"?"Fuhrpark wird geladen …":fState==="stale"?"Cloud gerade nicht erreichbar – Anzeige kann veraltet sein.":"Nur auf diesem Gerät gespeichert."};
@@ -502,6 +518,40 @@ Promise.resolve(window.claude?.use?.("db")).then(db=>{
     fsync();
   },e=>{clearTimeout(tm);fdb=null;fState="local";fsync()});
 }).catch(()=>{});
+Promise.resolve(window.claude?.use?.("db")).then(db=>{
+  if(!db)return;dState="loading";
+  db.collection("fahrer").onSnapshot(snap=>{
+    if(!snap.metadata.fromCache)dState="cloud";
+    if(!snap.empty||!snap.metadata.fromCache){ddb=db;DRIVERS=snap.docs.map(d=>({...d.data(),id:d.id}));syncLKW();refresh()}
+  },e=>{dState="fehlt";ddb=null;syncLKW();refresh()});
+}).catch(()=>{});
+const saveDrvLocal=()=>{try{localStorage.setItem("sw_fahrer",JSON.stringify(DRIVERS))}catch(e){}};
+async function saveDrv(d){
+  if(dState==="fehlt"){toast("Die Fahrerliste ist in der Datenbank noch nicht eingerichtet – bitte schema.sql in Supabase erneut ausführen.");return false}
+  const i=DRIVERS.findIndex(x=>x.id===d.id);const alt=i<0?null:DRIVERS[i];if(i<0)DRIVERS.push(d);else DRIVERS[i]=d;syncLKW();
+  if(ddb||fdb){const{id,...body}=d;try{await (ddb||fdb).collection("fahrer").doc(id).set(body)}catch(e){if(i<0)DRIVERS=DRIVERS.filter(x=>x!==d);else DRIVERS[i]=alt;syncLKW();toast(e.code==="invalid_argument"?"Keine Schreibrechte für diesen Fahrer (gehört zu einem anderen Standort).":"Speichern fehlgeschlagen – bitte erneut versuchen.");return false}}else saveDrvLocal();
+  return true;
+}
+async function delDrv(id){
+  const alt=DRIVERS;DRIVERS=DRIVERS.filter(x=>x.id!==id);syncLKW();
+  if(ddb||fdb){try{await (ddb||fdb).collection("fahrer").doc(id).delete()}catch(e){DRIVERS=alt;syncLKW();toast("Löschen fehlgeschlagen (nur der Heimat-Standort oder die Zentrale darf den Fahrer löschen).");return false}}else saveDrvLocal();
+  return true;
+}
+const darfSto=st=>!(window.SW_CLOUD&&SW_CLOUD.aktiv)||SW_CLOUD.darf(st);
+/* Auf welchen LKW ist ein Fahrer gerade eingeteilt? */
+const lkwMitFahrer=id=>id?LKW.filter(l=>l.fahrerId===id):[];
+/* Auswahlliste der Fahrer: eigener Standort zuerst, dann alle anderen */
+function drvOptions(f){
+  const cur=f.fahrerId&&drvById(f.fahrerId)?f.fahrerId:(!f.fahrerId&&f.fahrer?"__alt":"");
+  const opt=d=>{const wo=lkwMitFahrer(d.id).filter(l=>l.id!==f.id);return'<option value="'+esc(d.id)+'"'+(d.id===cur?" selected":"")+'>'+esc(d.name)+(d.fs?" ("+esc(d.fs)+")":"")+(wo.length?" · fährt schon "+esc(wo.map(l=>l.bez||"LKW").join(", ")):"")+'</option>'};
+  const grp=st=>{const ds=DRIVERS.filter(d=>d.sto===st.id).sort((a,b)=>String(a.name).localeCompare(String(b.name),"de"));return ds.length?'<optgroup label="Fahrer aus '+esc(st.name)+'">'+ds.map(opt).join("")+'</optgroup>':""};
+  const ohne=DRIVERS.filter(d=>!sto(d.sto));
+  return '<option value=""'+(cur===""?" selected":"")+'>– kein Fahrer eingeteilt –</option>'+(cur==="__alt"?'<option value="__alt" selected>'+esc(f.fahrer)+' (bisher nur als Name eingetragen)</option>':'')+
+    [sto(f.sto),...STO.filter(x=>x.id!==f.sto)].filter(Boolean).map(grp).join("")+(ohne.length?'<optgroup label="Ohne Standort">'+ohne.map(opt).join("")+'</optgroup>':'')+
+    '<option value="__neu">+ Neuen Fahrer anlegen …</option>';
+}
+/* Fahrer am LKW setzen (Name/Telefon zusätzlich am LKW speichern) */
+function setVehDrv(f,id){const d=drvById(id);f.fahrerId=d?d.id:"";if(d){f.fahrer=d.name||"";f.tel=d.tel||""}else if(!id){f.fahrer="";f.tel=""}}
 async function saveVeh(f){
   const i=FLEET.findIndex(x=>x.id===f.id);if(i<0)FLEET.push(f);else FLEET[i]=f;syncLKW();
   if(fdb){const{id,...body}=f;try{await fdb.collection("fahrzeuge").doc(id).set(body)}catch(e){toast(e.code==="invalid_argument"?"Keine Schreibrechte für den Fuhrpark.":"Speichern fehlgeschlagen – bitte erneut versuchen.");return false}}else saveLocal();
@@ -516,14 +566,54 @@ const nl=f=>Math.max(0,(+f.zgg||0)-(+f.leer||0));
 function availPill(f){const now=TOURS.some(t=>t.lkw===f.id&&t.date===iso(today)&&t.status==="unterwegs");
   if(f.status==="Werkstatt")return'<span class="avail warn">In der Werkstatt</span>';if(f.status&&f.status!=="aktiv")return'<span class="avail crit">Fahrer abwesend</span>';if(now)return'<span class="avail go">Heute unterwegs</span>';return'<span class="avail ok">Verfügbar</span>'}
 function renderFleet(){
-  fsync();
+  fsync();try{renderDrivers()}catch(e){}
   const el=document.getElementById("fleet");
     const card=(f,i)=>{const kr=f.kran?'<span class="tag" style="background:var(--blue-soft);color:var(--blue)">Mit Kran'+(f.kranm?' · '+fmt(+f.kranm,0)+' m':'')+'</span>':'<span class="tag">Ohne Kran</span>';const tours=TOURS.filter(t=>t.lkw===f.id&&t.date>=iso(today)&&t.status!=="erledigt").length;
-    return '<button class="veh" data-veh="'+esc(f.id)+'"><div class="top"><div style="display:flex;gap:12px;align-items:center"><span class="av" style="background:'+AVC[i%AVC.length]+'">'+esc(initials(f.fahrer))+'</span><div><div class="nm">'+esc(f.fahrer||f.bez||"LKW")+'</div>'+(f.fahrer?'':'<div class="sub" style="color:var(--warnink)">Fahrer noch nicht eingetragen</div>')+'<div class="sub">'+esc(f.bez||"")+' · '+esc(f.typ||"")+'</div><div class="sub" style="color:var(--ink);font-weight:600">'+(f.kennz?esc(f.kennz):'<span class="note" style="margin:0">Kennzeichen fehlt</span>')+' · '+esc(sto(f.sto)?sto(f.sto).name:"ohne Standort")+'</div></div></div>'+availPill(f)+'</div>'+
+    const dv=drvOf(f),fremd=dv&&dv.sto&&dv.sto!==f.sto&&sto(dv.sto),doppelt=f.fahrerId?lkwMitFahrer(f.fahrerId).filter(l=>l.id!==f.id):[];
+    return '<div class="veh" role="button" tabindex="0" data-veh="'+esc(f.id)+'"><div class="top"><div style="display:flex;gap:12px;align-items:center"><span class="av" style="background:'+AVC[i%AVC.length]+'">'+esc(initials(f.fahrer))+'</span><div><div class="nm">'+esc(f.fahrer||f.bez||"LKW")+'</div>'+(f.fahrer&&f.fahrer!=="–"?'':'<div class="sub" style="color:var(--warnink)">Kein Fahrer eingeteilt</div>')+'<div class="sub">'+esc(f.bez||"")+' · '+esc(f.typ||"")+'</div><div class="sub" style="color:var(--ink);font-weight:600">'+(f.kennz?esc(f.kennz):'<span class="note" style="margin:0">Kennzeichen fehlt</span>')+' · '+esc(sto(f.sto)?sto(f.sto).name:"ohne Standort")+'</div></div></div>'+availPill(f)+'</div>'+
     '<div class="specs"><div><b>'+fmt(nl(f),1)+' t</b><span>Nutzlast</span></div><div><b>'+fmt(+f.zgg||0,1)+' t</b><span>zul. Gesamt</span></div><div><b>'+fmt(+f.leer||0,1)+' t</b><span>Leergewicht</span></div><div><b>'+fmt(+f.hoehe||0,2)+' m</b><span>Höhe</span></div><div><b>'+fmt(+f.laenge||0,1)+' m</b><span>Länge</span></div><div><b>'+fmt(+f.verbrauch||0,0)+' l</b><span>je 100 km</span></div></div>'+
-    (nextTerm(f)?'<div style="margin-top:10px">'+termPill(nextTerm(f))+((f.termine||[]).filter(x=>!x.done).length>1?' <span class="note" style="display:inline">+'+((f.termine||[]).filter(x=>!x.done).length-1)+' weitere</span>':'')+'</div>':'')+'<div class="tags">'+kr+[f.fs&&"Klasse "+f.fs,f.achsen&&f.achsen+" Achsen",f.stapler&&"Mitnahmestapler",f.euro,tours&&tours+" offene Touren"].filter(Boolean).map(t=>'<span class="tag">'+esc(t)+'</span>').join("")+'</div></button>'};
+    (nextTerm(f)?'<div style="margin-top:10px">'+termPill(nextTerm(f))+((f.termine||[]).filter(x=>!x.done).length>1?' <span class="note" style="display:inline">+'+((f.termine||[]).filter(x=>!x.done).length-1)+' weitere</span>':'')+'</div>':'')+'<div class="tags">'+kr+[f.fs&&"Klasse "+f.fs,f.achsen&&f.achsen+" Achsen",f.stapler&&"Mitnahmestapler",f.euro,tours&&tours+" offene Touren"].filter(Boolean).map(t=>'<span class="tag">'+esc(t)+'</span>').join("")+(fremd?'<span class="tag" style="background:var(--blue-soft);color:var(--blue)">Fahrer aus '+esc(sto(dv.sto).name)+'</span>':'')+(doppelt.length?'<span class="tag warnt">Fahrer auch auf '+esc(doppelt.map(l=>l.bez||"LKW").join(", "))+'</span>':'')+'</div>'+
+    (darfSto(f.sto)?'<div class="fwahl"><label for="fq_'+esc(f.id)+'">Fahrer</label><select id="fq_'+esc(f.id)+'" data-fsel="'+esc(f.id)+'">'+drvOptions(FLEET.find(x=>x.id===f.id)||f)+'</select></div>':'')+'</div>'};
   el.innerHTML=STO.filter(st=>!MINE()||st.id===myS()).map(st=>{const vs=LKW.filter(f=>f.sto===st.id);return '<section class="stogrp"><div class="stohead"><div><h3>'+esc(st.name)+' <span class="note" style="display:inline;font-weight:400">· '+vs.length+' LKW</span></h3><p class="note" style="margin:2px 0 0">'+esc(st.adr)+'</p></div><button class="btn ghost" data-addsto="'+st.id+'" style="min-height:40px;padding:6px 14px;font-size:15px">+ LKW hinzufügen</button></div><div class="fleet">'+(vs.length?vs.map(f=>card(f,LKW.indexOf(f))).join(""):'<p class="note">Noch kein LKW für diesen Standort.</p>')+'</div></section>'}).join("")+(LKW.some(f=>!STO.some(st=>st.id===f.sto))?'<section class="stogrp"><div class="stohead"><h3>Ohne Standort</h3></div><div class="fleet">'+LKW.filter(f=>!STO.some(st=>st.id===f.sto)).map(f=>card(f,LKW.indexOf(f))).join("")+'</div></section>':'');
 }
+function renderDrivers(){
+  const el=document.getElementById("drvList");if(!el)return;
+  const zeig=d=>!MINE()||d.sto===myS()||lkwMitFahrer(d.id).some(l=>l.sto===myS());
+  const ds=DRIVERS.filter(zeig);
+  const grp=[...STO.map(st=>({st,ds:ds.filter(d=>d.sto===st.id)})),{st:{name:"Ohne Standort"},ds:ds.filter(d=>!sto(d.sto))}].filter(g=>g.ds.length);
+  el.innerHTML=(dState==="fehlt"?'<div class="hint warn" style="margin-top:12px"><div>Die Fahrerliste ist in der Datenbank noch nicht eingerichtet. Bitte <b>supabase/schema.sql</b> in Supabase einmal erneut ausführen (Anleitung: docs/SUPABASE-EINRICHTUNG.md).</div></div>':'')+
+   (grp.length?grp.map(g=>'<h4 style="margin:18px 0 0;font-size:16px">'+esc(g.st.name)+' <span class="note" style="display:inline;font-weight:400">· '+g.ds.length+' Fahrer</span></h4><div class="drvlist">'+g.ds.sort((a,b)=>String(a.name).localeCompare(String(b.name),"de")).map((d,i)=>{const ls=lkwMitFahrer(d.id);
+     return'<button class="drv" data-drv="'+esc(d.id)+'"><span class="av" style="background:'+AVC[(DRIVERS.indexOf(d))%AVC.length]+'">'+esc(initials(d.name))+'</span><span><span class="nm">'+esc(d.name)+'</span><br><span class="sub">'+esc([d.fs&&"Klasse "+d.fs,d.tel].filter(Boolean).join(" · ")||"–")+'</span><br><span class="sub" style="color:'+(ls.length?'var(--ink)':'var(--mut)')+'">'+(ls.length?'fährt '+esc(ls.map(l=>(l.bez||"LKW")+(l.sto!==d.sto&&sto(l.sto)?" ("+sto(l.sto).name+")":"")).join(", ")):'gerade keinem LKW zugeteilt')+'</span></span></button>'}).join("")+'</div>').join("")
+   :'<p class="note" style="margin-top:12px">Noch keine Fahrer angelegt. Mit „+ Fahrer anlegen“ beginnen – danach kann jeder Fahrer jedem LKW zugeteilt werden.</p>');
+}
+function openDrv(id,stoId,nachher){
+  const isNew=!id,d=isNew?{id:"fa-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:"",tel:"",fs:"CE",sto:stoId&&darfSto(stoId)?stoId:(myS()&&myS()!=="all"?myS():"moe"),notiz:""}:{...drvById(id)};
+  if(!d||(!isNew&&!d.id))return;
+  const ro=!isNew&&!darfSto(d.sto),dis=ro?" disabled":"";const ls=isNew?[]:lkwMitFahrer(d.id);
+  const stos=STO.filter(x=>darfSto(x.id)||x.id===d.sto);
+  md.innerHTML='<div class="mhead"><div><p class="note" style="margin:0">Fahrer</p><h2 style="font-size:28px">'+(isNew?"Fahrer anlegen":esc(d.name))+'</h2></div><button class="btn ghost sm" id="mClose" style="flex:none">Schließen ✕</button></div>'+
+   (ro?'<div class="hint warn" style="margin-top:12px"><div>Dieser Fahrer gehört zu <b>'+esc(sto(d.sto)?sto(d.sto).name:"einem anderen Standort")+'</b>. Ändern kann ihn nur dieser Standort oder die Zentrale. Einteilen können Sie ihn trotzdem am LKW.</div></div>':'')+
+   '<div class="grp"><h4>Angaben</h4><div class="params"><div><label for="d_name">Name</label><input id="d_name" value="'+esc(d.name||"")+'" placeholder="Vorname Nachname"'+dis+'></div><div><label for="d_tel">Telefon</label><input id="d_tel" type="tel" value="'+esc(d.tel||"")+'" placeholder="0171 …"'+dis+'></div>'+
+   '<div><label for="d_sto">Heimat-Standort</label><select id="d_sto"'+dis+'>'+stos.map(x=>'<option value="'+x.id+'"'+(x.id===d.sto?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></div>'+
+   '<div><label for="d_fs">Führerscheinklasse</label><select id="d_fs"'+dis+'>'+FS.map(x=>'<option'+(x===d.fs?" selected":"")+'>'+x+'</option>').join("")+'</select></div></div>'+
+   '<label for="d_notiz">Notiz</label><input id="d_notiz" value="'+esc(d.notiz||"")+'" placeholder="z. B. fährt nur Kran-LKW, freitags frei"'+dis+'></div>'+
+   (ls.length?'<p class="note" style="margin-top:12px">Fährt gerade: <b style="color:var(--ink)">'+esc(ls.map(l=>(l.bez||"LKW")+" ("+(sto(l.sto)?sto(l.sto).name:"")+")").join(", "))+'</b></p>':'')+
+   '<div class="row" style="margin-top:20px;flex-wrap:wrap;justify-content:space-between;align-items:center">'+(isNew||ro?'<span></span>':'<span id="dDelWrap" style="flex:none"><button class="btn danger" id="dDel">Fahrer löschen</button></span>')+'<span style="flex:none;display:flex;gap:8px"><button class="btn ghost" id="dCancel">'+(ro?"Schließen":"Abbrechen")+'</button>'+(ro?'':'<button class="btn" id="dSave">Sichern</button>')+'</span></div>';
+  ov.classList.add("show");
+  document.getElementById("mClose").onclick=close;document.getElementById("dCancel").onclick=close;
+  const sv=document.getElementById("dSave");if(sv)sv.onclick=async()=>{
+    const n=document.getElementById("d_name").value.trim();if(!n){toast("Bitte den Namen des Fahrers eingeben.");return}
+    Object.assign(d,{name:n,tel:document.getElementById("d_tel").value.trim(),sto:document.getElementById("d_sto").value,fs:document.getElementById("d_fs").value,notiz:document.getElementById("d_notiz").value.trim()});
+    if(await saveDrv(d)){close();toast(isNew?"Fahrer angelegt.":"Änderungen gesichert.");
+      // Name/Telefon an eigenen LKW mit diesem Fahrer nachziehen
+      for(const f of FLEET.filter(x=>x.fahrerId===d.id&&darfSto(x.sto)&&(x.fahrer!==d.name||x.tel!==d.tel)))await saveVeh({...f,fahrer:d.name,tel:d.tel});
+      if(nachher)await nachher(d);refresh()}
+  };
+  const dl=document.getElementById("dDel");if(dl)dl.onclick=()=>{document.getElementById("dDelWrap").innerHTML='<span style="font-size:15px">'+(ls.length?'Fährt gerade '+esc(ls.map(l=>l.bez||"LKW").join(", "))+'. ':'')+'Wirklich löschen?</span> <button class="btn danger" id="dDel2">Ja, löschen</button>';
+    document.getElementById("dDel2").onclick=async()=>{if(!(await delDrv(d.id)))return;for(const f of FLEET.filter(x=>x.fahrerId===d.id&&darfSto(x.sto))){const g={...f};setVehDrv(g,"");await saveVeh(g)}close();toast("Fahrer gelöscht.");refresh()}};
+}
+document.getElementById("drvAdd").onclick=()=>openDrv(null);
+document.getElementById("drvList").addEventListener("click",e=>{const b=e.target.closest("[data-drv]");if(b)openDrv(b.dataset.drv)});
 function openVeh(id,stoId){
   const isNew=!id,f=isNew?{id:"lkw-"+Date.now().toString(36),fahrer:"",tel:"",fs:"CE",bez:"LKW "+(100+FLEET.length+1),kennz:"",typ:"Kran-LKW",achsen:3,leer:14,zgg:26,laenge:9.5,breite:2.55,hoehe:3.8,verbrauch:32,kran:false,kranm:0,stapler:false,euro:"Euro 6",status:"aktiv",notiz:"",sto:stoId||"moe",pos:FLEET.length+1}:{...FLEET.find(x=>x.id===id)};
   if(!f)return;
@@ -531,7 +621,9 @@ function openVeh(id,stoId){
   const sel=(k,l,opts)=>'<div><label for="v_'+k+'">'+l+'</label><select id="v_'+k+'" data-k="'+k+'">'+opts.map(o=>'<option'+(o===f[k]?" selected":"")+'>'+esc(o)+'</option>').join("")+'</select></div>';
   const sw=(k,l)=>'<label class="sw" style="color:var(--ink);font-weight:400;margin:8px 0 0">'+l+'<input type="checkbox" data-k="'+k+'"'+(f[k]?" checked":"")+'></label>';
   md.innerHTML='<div class="mhead"><div><p class="note" style="margin:0">'+(isNew?"Neues Fahrzeug":"Fuhrpark")+'</p><h2 style="font-size:28px">'+(isNew?"Fahrzeug anlegen":esc(f.fahrer||f.bez))+'</h2></div><button class="btn ghost sm" id="mClose" style="flex:none">Schließen ✕</button></div>'+
-  '<div class="grp"><h4>Fahrer</h4><div class="params">'+inp("fahrer","Name des Fahrers","text",'placeholder="Vorname Nachname"')+inp("tel","Telefon","tel",'placeholder="0171 …"')+'<div><label for="v_sto">Standort</label><select id="v_sto" data-k="sto">'+STO.map(x=>'<option value="'+x.id+'"'+(x.id===f.sto?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></div>'+sel("fs","Führerscheinklasse",FS)+sel("status","Status",STATUS)+'</div></div>'+
+  '<div class="grp"><h4>Fahrer</h4><div class="params"><div style="grid-column:1/-1"><label for="v_drv">Wer fährt diesen LKW?</label><select id="v_drv">'+drvOptions(f)+'</select><p class="note" style="margin:6px 0 0">Auch Fahrer anderer Standorte können ausgewählt werden.</p></div>'+
+   '<div id="vNeuDrv" style="grid-column:1/-1;display:none"><div class="params"><div><label for="v_nname">Name des neuen Fahrers</label><input id="v_nname" placeholder="Vorname Nachname"></div><div><label for="v_ntel">Telefon</label><input id="v_ntel" type="tel" placeholder="0171 …"></div></div></div>'+
+   '<div><label for="v_sto">Standort des LKW</label><select id="v_sto" data-k="sto">'+STO.map(x=>'<option value="'+x.id+'"'+(x.id===f.sto?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></div>'+sel("fs","Nötige Führerscheinklasse",FS)+sel("status","Status",STATUS)+'</div></div>'+
   '<div class="grp"><h4>Fahrzeug</h4><div class="params">'+inp("bez","LKW-Bezeichnung")+inp("kennz","Kennzeichen","text",'placeholder="MO-SW 104"')+sel("typ","Fahrzeugtyp",TYPEN)+inp("achsen","Achsen","number",'min="2" max="6" step="1"')+sel("euro","Schadstoffklasse (Maut)",["Euro 6","Euro 5","Euro 4","Elektro"])+inp("verbrauch","Verbrauch l/100 km","number",'step="0.5"')+'</div></div>'+
   '<div class="grp"><h4>Gewichte</h4><div class="params">'+inp("leer","Leergewicht t","number",'step="0.1"')+inp("zgg","Zul. Gesamtgewicht t","number",'step="0.1"')+'</div><div class="calc" id="vCalc"></div></div>'+
   '<div class="grp"><h4>Maße (für LKW-Routing)</h4><div class="params" style="grid-template-columns:repeat(3,minmax(0,1fr))">'+inp("laenge","Länge m","number",'step="0.1"')+inp("breite","Breite m","number",'step="0.01"')+inp("hoehe","Höhe m","number",'step="0.05"')+'</div></div>'+
@@ -540,17 +632,31 @@ function openVeh(id,stoId){
   ov.classList.add("show");
   const calc=()=>{const L=parseFloat(md.querySelector('[data-k=leer]').value)||0,Z=parseFloat(md.querySelector('[data-k=zgg]').value)||0;const ok=Z>L;document.getElementById("vCalc").innerHTML=ok?'Nutzlast: <b>'+fmt(Z-L,1)+' t</b> – damit plant der Tourenplaner die Ladung.':'<span style="color:var(--red)">Das zulässige Gesamtgewicht muss größer als das Leergewicht sein.</span>';document.getElementById("kranRow").style.display=md.querySelector('[data-k=kran]').checked?"":"none";return ok};
   md.oninput=md.onchange=()=>{if(document.getElementById("vCalc"))calc()};calc();vehTerms(f,isNew);
+  const vd=document.getElementById("v_drv");vd.addEventListener("change",()=>{document.getElementById("vNeuDrv").style.display=vd.value==="__neu"?"":"none";if(vd.value==="__neu")document.getElementById("v_nname").focus()});
   document.getElementById("mClose").onclick=close;document.getElementById("vCancel").onclick=close;
   document.getElementById("vSave").onclick=async()=>{
     if(!calc())return;
     md.querySelectorAll("[data-k]").forEach(e=>{const k=e.dataset.k;f[k]=e.type==="checkbox"?e.checked:e.type==="number"?(parseFloat(e.value)||0):e.value.trim()});
+    {const w=vd.value;
+     if(w==="__neu"){const n=document.getElementById("v_nname").value.trim();if(!n){toast("Bitte den Namen des neuen Fahrers eingeben.");return}
+       const nd={id:"fa-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:n,tel:document.getElementById("v_ntel").value.trim(),fs:f.fs||"CE",sto:darfSto(f.sto)?f.sto:(myS()&&myS()!=="all"?myS():f.sto),notiz:""};
+       if(!(await saveDrv(nd)))return;setVehDrv(f,nd.id)}
+     else if(w!=="__alt")setVehDrv(f,w)}
     if(!f.fahrer&&!f.bez){toast("Bitte Fahrer oder LKW-Bezeichnung eingeben.");return}
     if(await saveVeh(f)){close();toast(isNew?"Fahrzeug angelegt.":"Änderungen gesichert.");refresh()}
   };
   const d=document.getElementById("vDel");if(d)d.onclick=()=>{document.getElementById("delWrap").innerHTML='<span style="font-size:15px">Wirklich löschen?</span> <button class="btn danger" id="vDel2">Ja, löschen</button>';document.getElementById("vDel2").onclick=async()=>{await delVeh(f.id);close();toast("Fahrzeug gelöscht.");refresh()}};
 }
 document.getElementById("fAdd").onclick=()=>openVeh(null);
-document.getElementById("fleet").addEventListener("click",e=>{const a=e.target.closest("[data-addsto]");if(a)return openVeh(null,a.dataset.addsto);const b=e.target.closest("[data-veh]");if(b)openVeh(b.dataset.veh)});
+document.getElementById("fleet").addEventListener("click",e=>{if(e.target.closest(".fwahl"))return;const a=e.target.closest("[data-addsto]");if(a)return openVeh(null,a.dataset.addsto);const b=e.target.closest("[data-veh]");if(b)openVeh(b.dataset.veh)});
+document.getElementById("fleet").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches(".veh[data-veh]")){e.preventDefault();openVeh(e.target.dataset.veh)}});
+/* Fahrer direkt auf der LKW-Karte wechseln */
+document.getElementById("fleet").addEventListener("change",async e=>{const s=e.target.closest("[data-fsel]");if(!s)return;const f0=FLEET.find(x=>x.id===s.dataset.fsel);if(!f0)return;
+  if(s.value==="__neu"){s.value=f0.fahrerId&&drvById(f0.fahrerId)?f0.fahrerId:(f0.fahrer&&!f0.fahrerId?"__alt":"");openDrv(null,f0.sto,async d=>{const f={...f0};setVehDrv(f,d.id);if(await saveVeh(f))toast(d.name+" fährt jetzt "+(f.bez||"den LKW")+".")});return}
+  if(s.value==="__alt")return;
+  const f={...f0};setVehDrv(f,s.value);const d=drvById(s.value);
+  if(await saveVeh(f)){const wo=d?lkwMitFahrer(d.id).filter(l=>l.id!==f.id):[];toast(d?d.name+" fährt jetzt "+(f.bez||"den LKW")+"."+(wo.length?" Achtung: auch auf "+wo.map(l=>l.bez||"LKW").join(", ")+" eingeteilt.":""):"Fahrer entfernt.")}
+  refresh()});
 
 
 const GEW=["Bauunternehmen Hoffmann GmbH","GaLaBau Weber","Dachdeckerei Schulz","Hochbau Krämer","Pflasterbau Yilmaz","Rohbau Becker KG","Tiefbau Lange","Fliesen Brandt"];
@@ -598,7 +704,7 @@ let fT="all",fW="all";
 const todayT=()=>TOURS.filter(t=>t.date===iso(today));
 function chips(el,cur,cb){if(STO.length<2){el.innerHTML="";el.style.display="none";return}if(MINE()){const m=sto(myS());el.innerHTML='<span class="chip on"><span class="dot" style="'+dotS(m.col)+'"></span>Nur '+esc(m.name)+'</span><button class="chip" data-mineoff="1">Alle Standorte zeigen</button>';el.onclick=e=>{if(e.target.closest("[data-mineoff]"))setOnly(false)};return}el.innerHTML='<button class="chip'+(cur==="all"?" on":"")+'" data-f="all">Alle Standorte</button>'+STO.map(s=>'<button class="chip'+(cur===s.id?" on":"")+'" data-f="'+s.id+'"><span class="dot" style="'+dotS(s.col)+'"></span>'+s.name+'</button>').join("");el.onclick=e=>{const b=e.target.closest("[data-f]");if(b)cb(b.dataset.f)}}
 const TSC={geplant:"t-geplant","zur Freigabe":"t-frg",freigegeben:"t-frei",unterwegs:"t-unterwegs",erledigt:"t-erledigt"};
-function tourRow(t){const s=sto(t.sto),l=lkwOf(t.lkw);return '<button class="tour" data-t="'+t.id+'"><span class="bar" style="background:'+lkwCol(t.lkw)+'"></span><span class="t1">'+t.start+' · '+esc(l.name)+'</span><span class="st '+(TSC[t.status]||"")+'">'+esc(t.status)+'</span><span class="t2">'+s.name+' · '+esc(l.fahrer)+' · '+(t.lade?'Laden: '+esc(t.lade)+' · ':'')+t.stops.length+' Stopps: '+t.stops.map(x=>esc(x.ort)).join(" → ")+(t.docs.length?' · 📎 '+t.docs.length:'')+'</span></button>'}
+function tourRow(t){const s=sto(t.sto),l=lkwOf(t.lkw);return '<button class="tour" data-t="'+t.id+'"><span class="bar" style="background:'+lkwCol(t.lkw)+'"></span><span class="t1">'+t.start+' · '+esc(l.name)+'</span><span class="st '+(TSC[t.status]||"")+'">'+esc(t.status)+'</span><span class="t2">'+s.name+' · '+esc(tourFahrer(t))+' · '+(t.lade?'Laden: '+esc(t.lade)+' · ':'')+t.stops.length+' Stopps: '+t.stops.map(x=>esc(x.ort)).join(" → ")+(t.docs.length?' · 📎 '+t.docs.length:'')+'</span></button>'}
 function renderToday(){
   try{renderTraffic();if(TTS.traffic&&Date.now()-TTS.traffic.at>5*60000&&TTS.tState!=="busy")loadTraffic()}catch(e){}
   const all=todayT(),list=all.filter(t=>fT==="all"||t.sto===fT),inSto=o=>fT==="all"||o.sto===fT;
@@ -750,7 +856,7 @@ if(window.__mlBereit||window.__mlFehler)setTimeout(initRealMap,0);
  const zeigen=()=>{box.hidden=false;box.innerHTML=T.length?T.map((t,i)=>'<button type="button" data-gi="'+i+'"'+(i===sel?' class="sel"':'')+'><span class="gk">'+esc(t.k)+'</span><span class="gt">'+esc(t.a)+'<small>'+esc(t.b)+'</small></span></button>').join(""):'<div class="gleer">Nichts gefunden.</div>'};
  const suchen=()=>{const q=nz(inp.value).trim();if(q.length<2){box.hidden=true;T=[];return}const w=q.split(/\s+/),hit=txt=>{const h=nz(txt);return w.every(x=>h.includes(x))};T=[];
    ALL.filter(o=>SHOWDEMO.v||!o.demo).forEach(o=>{if(T.length>=40)return;if(hit([o.nr,o.kunde,o.adresse,o.ort,o.ortName,o.bsName,aid(o),o.status].join(" ")))T.push({k:o.nr?"Lieferschein":"Auftrag",a:(o.nr?o.nr+" · ":"")+(o.kunde||"–"),b:[o.adresse||o.ort,o.lieferdatum?deD(o.lieferdatum):"",o.status,sto(o.sto)?sto(o.sto).name:""].filter(Boolean).join(" · "),go:()=>openOrder(o.id),d:o.lieferdatum||""})});
-   TOURS.forEach(t=>{if(hit(["tour","#"+t.id,t.id,deD(t.date),t.status,sto(t.sto)&&sto(t.sto).name,lkwOf(t.lkw).name,lkwOf(t.lkw).fahrer,...t.stops.map(x=>x.kunde+" "+x.ort)].join(" ")))T.push({k:"Tour",a:"Tour #"+t.id+" · "+deD(t.date),b:[sto(t.sto)?sto(t.sto).name:"",t.status,t.stops.map(x=>x.ort).join(" → ")].filter(Boolean).join(" · "),go:()=>openTour(t.id),d:t.date})});
+   TOURS.forEach(t=>{if(hit(["tour","#"+t.id,t.id,deD(t.date),t.status,sto(t.sto)&&sto(t.sto).name,lkwOf(t.lkw).name,tourFahrer(t),...t.stops.map(x=>x.kunde+" "+x.ort)].join(" ")))T.push({k:"Tour",a:"Tour #"+t.id+" · "+deD(t.date),b:[sto(t.sto)?sto(t.sto).name:"",t.status,t.stops.map(x=>x.ort).join(" → ")].filter(Boolean).join(" · "),go:()=>openTour(t.id),d:t.date})});
    BS.forEach(b=>{if(hit([b.name,b.kunde,b.strasse,b.hausnr,b.plz,b.ort,b.id].join(" ")))T.push({k:"Baustelle",a:b.name||bsAdr(b),b:[b.kunde,bsAdr(b)].filter(Boolean).join(" · "),go:()=>{AF.view="baustellen";location.hash="auftraege";setTimeout(()=>openBS(b.id),60)},d:""})});
    T=T.slice(0,10);sel=0;zeigen()};
  inp.addEventListener("input",suchen);inp.addEventListener("focus",()=>{if(inp.value.trim().length>=2)suchen()});
@@ -801,7 +907,7 @@ const ov=document.getElementById("ov"),md=document.getElementById("modal");
 function openTour(id){
   if(onClose){const f=onClose;onClose=null;f()}md.oninput=md.onchange=null;const t=TOURS.find(x=>x.id==id);if(!t)return;const s=sto(t.sto),l=lkwOf(t.lkw);
   const km=routeCoords(t).reduce((a,c,i,arr)=>i?a+R(arr[i-1],c):0,0);
-  md.innerHTML='<div class="mhead"><div><p class="note" style="margin:0">Tour #'+t.id+' · '+deDate(new Date(t.date+"T00:00"))+' · Standort '+s.name+'</p><h2>'+esc(l.name)+'</h2><p style="margin:4px 0 0">Fahrer: '+esc(l.fahrer)+' · Abfahrt '+t.start+' · ca. '+fmt(km)+' km'+(t.lade?' · Laden: '+esc(t.lade):'')+'</p></div><button class="btn ghost sm" id="mClose" style="flex:none">Schließen ✕</button></div>'+
+  md.innerHTML='<div class="mhead"><div><p class="note" style="margin:0">Tour #'+t.id+' · '+deDate(new Date(t.date+"T00:00"))+' · Standort '+s.name+'</p><h2>'+esc(l.name)+'</h2><p style="margin:4px 0 0">Fahrer: '+esc(tourFahrer(t))+' · Abfahrt '+t.start+' · ca. '+fmt(km)+' km'+(t.lade?' · Laden: '+esc(t.lade):'')+'</p></div><button class="btn ghost sm" id="mClose" style="flex:none">Schließen ✕</button></div>'+
   '<div style="margin-top:12px">'+gbtn(gmaps([t.ladeC?(t.lade&&t.lade.startsWith("Standort ")?sto(t.sto).adr:t.ladeC):sto(t.sto).adr,...t.stops.map(x=>x.adresse||x.c),...(t.ladeC?[]:[sto(t.sto).adr])]),"Route in Google Maps")+' <button class="btn ghost sm" id="mPrint" style="margin-left:6px">🖨 Tourenzettel drucken / PDF</button></div><label for="mStatus">Status</label><select id="mStatus" style="max-width:220px">'+["geplant","zur Freigabe","freigegeben","unterwegs","erledigt"].map(x=>'<option'+(x===t.status?" selected":"")+'>'+x+'</option>').join("")+'</select>'+(t.status!=="erledigt"&&t.status!=="unterwegs"?'<div class="row" style="align-items:end;flex-wrap:wrap;margin-top:4px"><div style="max-width:220px"><label for="mMove">Tour verschieben auf</label><input type="date" id="mMove" value="'+t.date+'" min="'+iso(today)+'"></div><button class="btn ghost" id="mMoveGo" style="flex:none">Verschieben</button></div>':'')+
   '<h3 style="margin-top:20px">Lieferstopps</h3><div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Kunde</th><th>Adresse</th><th>Ware</th><th></th></tr></thead><tbody>'+t.stops.map((x,i)=>{const ao=x.auftragId&&ordById(x.auftragId);return '<tr><td>'+(i+1)+'</td><td>'+esc(x.kunde)+(ao?'<br><a href="#" data-ao="'+ao.id+'" style="color:var(--blue);font-size:13px">'+esc(ao.nr||aid(ao))+'</a> '+stPill(ao.status):'')+'</td><td>'+esc(x.adresse)+(ao?bsVm(ao):'')+(x.hinweis?'<br><span class="note">'+esc(x.hinweis)+'</span>':'')+'</td><td>'+(x.wareLang?'<details><summary style="cursor:pointer">'+esc(x.ware)+' <span class="note" style="display:inline">›</span></summary><div class="note" style="white-space:pre-line">'+esc(x.wareLang)+'</div></details>':esc(x.ware))+'</td><td>'+(t.status!=="erledigt"?'<button class="chip" data-rs="'+i+'" style="min-height:36px;padding:4px 10px">Aus Tour nehmen</button>':'')+'</td></tr>'}).join("")+'</tbody></table></div>'+
   (t.status!=="erledigt"&&plan.orders.some(o=>o.c&&plannable(o))?'<label for="mAddO">Offenen Lieferschein zu dieser Tour hinzufügen</label><div class="row"><select id="mAddO">'+plan.orders.filter(o=>o.c&&plannable(o)).map(o=>'<option value="'+o.id+'">'+esc((o.nr?o.nr+" · ":"")+o.kunde+" · "+o.adresse+(o.gew?" · "+fmt(+o.gew,1)+" t":""))+'</option>').join("")+'</select><button class="btn" id="mAddGo" style="flex:none">Hinzufügen</button></div>':'')+
@@ -1343,7 +1449,7 @@ async function tourZettel(t){
    '</style></head><body>'+
    '<div class="kopf"><div><h1>Tourenzettel · Tour #'+t.id+'</h1>'+
    '<div class="info"><span>Datum: <b>'+e(deDate(new Date(t.date+"T00:00")))+'</b></span><span>Standort: <b>'+e(s.name)+'</b></span><span>Abfahrt: <b>'+e(t.start||"")+' Uhr</b></span>'+
-   '<span>Fahrer: <b>'+e(l.fahrer||"–")+'</b></span><span>LKW: <b>'+e(l.bez||l.name||"")+'</b>'+(l.kennz?' ('+e(l.kennz)+')':'')+'</span><span>Laden: <b>'+e(t.lade||s.name)+'</b></span>'+
+   '<span>Fahrer: <b>'+e(tourFahrer(t)||"–")+'</b></span><span>LKW: <b>'+e(l.bez||l.name||"")+'</b>'+(l.kennz?' ('+e(l.kennz)+')':'')+'</span><span>Laden: <b>'+e(t.lade||s.name)+'</b></span>'+
    '<span>Stopps: <b>'+t.stops.length+'</b></span><span>Ladung: <b>'+fmt(gew,1)+' t · '+pal+' Pal.</b></span><span>Strecke: <b>ca. '+fmt(km)+' km</b></span></div></div>'+
    (qr?'<div class="qr">'+qr+'Route aufs Handy:<br>QR-Code scannen</div>':'')+'</div>'+
    '<table><thead><tr><th>#</th><th>Kunde</th><th>Lieferadresse</th><th>Ware · Hinweise</th><th>Quittung</th></tr></thead><tbody>'+zeilen+'</tbody></table>'+
@@ -1361,14 +1467,14 @@ const serDoc=d=>d?{name:d.name||"",size:d.size||0,img:!!d.img,ext:d.ext||"",asse
 const liveDoc=d=>d?Object.assign({},d,{url:d.asset?"/_blob/"+d.asset:(d.url||null)}):null;
 const stopOf=o=>({auftragId:o.id,ort:o.ort||"",adresse:o.adresse||"",kunde:o.kunde||"",ware:(o.ware||"")+(o.gew?" · "+fmt(+o.gew,1)+" t":""),wareKurz:o.ware||"",wareLang:o.wareLang||"",c:o.c||null,nr:o.nr||"",gew:+o.gew||0,pal:palOf(o),zeit:o.zeit||"",hinweis:o.hinweis||"",doc:o.doc||null});
 const orderFromStop=(x,t)=>{const ex=x.auftragId&&ordById(x.auftragId);if(ex){releaseFromTour(ex,t);return null}const o=mkOrder({lieferdatum:t.date,nr:x.nr||"",kunde:x.kunde,adresse:x.adresse,ware:x.wareKurz||x.ware,wareLang:x.wareLang||"",gew:x.gew||0,pal:x.pal||1,zeit:x.zeit||"",hinweis:x.hinweis||"",doc:x.doc||null,src:"aus Tour #"+t.id});if(!o.c&&x.c)o.c=x.c;Object.assign(o,splitAdr(o.adresse));normOrder(o);assignBaustelle(o);o.status="Noch nicht disponiert";checkOrder(o);ALL.push(o);saveOrder(o,"Aus Tour #"+t.id+" als Auftrag angelegt");return o};
-const serTour=t=>({num:t.id,date:t.date,sto:t.sto,lkw:t.lkw,start:t.start,status:t.status,lade:t.lade||"",ladeC:t.ladeC||null,stops:t.stops.map(x=>Object.assign({},x,{doc:serDoc(x.doc),ord:undefined})),docs:(t.docs||[]).map(serDoc),fb:t.fb||null,notizen:t.notizen||[]});
+const serTour=t=>({num:t.id,date:t.date,sto:t.sto,lkw:t.lkw,start:t.start,status:t.status,lade:t.lade||"",ladeC:t.ladeC||null,stops:t.stops.map(x=>Object.assign({},x,{doc:serDoc(x.doc),ord:undefined})),docs:(t.docs||[]).map(serDoc),fb:t.fb||null,notizen:t.notizen||[],fahrer:t.fahrer||""});
 const serOrder=o=>{const{doc,...r}=o;return clone(Object.assign(r,{doc:serDoc(doc)}))};
 const liveTour=(id,d)=>{const t=clone(d);t.id=+t.num||+String(id).replace(/\D/g,"");t.docs=(t.docs||[]).filter(Boolean).map(liveDoc);t.stops=(t.stops||[]).map(x=>Object.assign(x,{doc:liveDoc(x.doc)}));return t};
 const liveOrder=d=>{const o=clone(d);o.doc=liveDoc(o.doc);return o};
 const qWrite={};
 function queued(path,fn){const p=(qWrite[path]||Promise.resolve()).then(fn).catch(e=>{toast(e&&e.code==="invalid_argument"?"Keine Schreibrechte – Änderung nicht gespeichert.":e&&e.code==="quota_exceeded"?"Speicher voll – Änderung nicht gespeichert.":"Speichern fehlgeschlagen.");});qWrite[path]=p;return p}
 function lsSave(){if(ST.mode!=="local"||lsSave.h)return;lsSave.h=setTimeout(()=>{lsSave.h=0;try{localStorage.setItem("sw_tours",JSON.stringify(TOURS.map(serTour)));localStorage.setItem("sw_orders",JSON.stringify(ALL.map(serOrder)));localStorage.setItem("sw_bs",JSON.stringify(BS))}catch(e){}},0)}
-function saveTour(t){if(ST.db)return queued("touren/t"+t.id,()=>ST.db.doc("touren/t"+t.id).set(clone(serTour(t))));lsSave()}
+function saveTour(t){try{if(t.date>=iso(today)){const n=lkwOf(t.lkw).fahrer;if(n&&n!=="–")t.fahrer=n}}catch(e){}if(ST.db)return queued("touren/t"+t.id,()=>ST.db.doc("touren/t"+t.id).set(clone(serTour(t))));lsSave()}
 function delTour(t){if(ST.db)return queued("touren/t"+t.id,()=>ST.db.doc("touren/t"+t.id).delete());lsSave()}
 function saveOrder(o,txt){const now=new Date().toISOString();if(!o.createdAt){o.createdAt=now;o.createdBy=ME.id||null}o.updatedAt=now;o.updatedBy=ME.id||null;o.rev=(o.rev||0)+1;if(txt)o.hist=(o.hist||[]).concat([{at:now,by:ME.id||null,txt:String(txt).slice(0,400)}]).slice(-60);
   if(ST.db)return queued("auftraege/o"+o.id,()=>ST.db.doc("auftraege/o"+o.id).set(serOrder(o)));lsSave()}

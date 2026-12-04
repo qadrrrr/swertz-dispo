@@ -269,7 +269,7 @@
   }
 
   /* ---------- Datenbank im Stil des bisherigen Claude-Speichers ---------- */
-  var TABELLEN = { fahrzeuge: 1, baustellen: 1, auftraege: 1, touren: 1, vorschlaege: 1, sperren: 1 };
+  var TABELLEN = { fahrzeuge: 1, fahrer: 1, baustellen: 1, auftraege: 1, touren: 1, vorschlaege: 1, sperren: 1 };
 
   // Zuletzt bekannter Stand je Tabelle. Damit wird das Programm nur benachrichtigt, wenn sich
   // wirklich etwas geändert hat – nicht bei der Rückmeldung der eigenen Speicherung.
