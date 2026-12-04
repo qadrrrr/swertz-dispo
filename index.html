@@ -1296,21 +1296,25 @@ document.getElementById("pStart").onchange=e=>{SEL.clear();const old="sto:"+plan
 document.getElementById("pDate").addEventListener("change",()=>{SEL.clear();renderPlan()});
 document.getElementById("stepper").addEventListener("click",e=>{const b=e.target.closest("[data-step]");if(b){const el=document.getElementById("step"+b.dataset.step);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})}});
 /* Tour löschen im Tourenplaner: Tour weg, ihre Lieferscheine werden storniert (im Tab „Aufträge“ wiederherstellbar) */
-function tourLoeschen(t){
+/* Notizen am Auftrag/Beleg: werden nur angehängt, nie geändert oder gelöscht (nachvollziehbar), und stehen zusätzlich im Verlauf */
+function orderNote(o,txt,art){txt=String(txt||"").trim().slice(0,1000);if(!txt)return false;
+  o.notizen=(o.notizen||[]).concat([{at:new Date().toISOString(),by:ME.id||null,art:art||"notiz",txt}]);return true}
+const grundFeld=id=>'<input id="'+id+'" placeholder="Grund der Stornierung (z. B. Kunde hat abgesagt)" maxlength="1000" style="flex:1 1 260px;min-width:200px;min-height:44px">';
+function tourLoeschen(t,grund){
   let n=0;
   t.stops.forEach(x=>{const ex=x.auftragId&&ordById(x.auftragId);
-    if(ex){SEL.delete(ex.id);if(ex.demo){delOrder(ex);n++;return}const a=ex.status;ex.status="Storniert";ex.tourId=null;ex.fix="auto";saveOrder(ex,"Tour #"+t.id+" gelöscht – Lieferschein storniert (Status "+a+" → Storniert)");n++;return}
-    const o=orderFromStop(x,t);if(o){o.status="Storniert";saveOrder(o,"Tour #"+t.id+" gelöscht – Lieferschein storniert");n++}});
+    if(ex){SEL.delete(ex.id);if(ex.demo){delOrder(ex);n++;return}const a=ex.status;ex.status="Storniert";ex.tourId=null;ex.fix="auto";orderNote(ex,grund,"storno");saveOrder(ex,"Tour #"+t.id+" gelöscht – Lieferschein storniert (Status "+a+" → Storniert)"+(grund?" – Grund: "+grund:""));n++;return}
+    const o=orderFromStop(x,t);if(o){o.status="Storniert";orderNote(o,grund,"storno");saveOrder(o,"Tour #"+t.id+" gelöscht – Lieferschein storniert"+(grund?" – Grund: "+grund:""));n++}});
   const i=TOURS.indexOf(t);if(i>=0)TOURS.splice(i,1);delTour(t);
   toast("Tour #"+t.id+" gelöscht"+(n?", "+n+" Lieferschein"+(n===1?"":"e")+" storniert (im Tab „Aufträge“ wiederherstellbar).":"."));
 }
 document.getElementById("pRelease").addEventListener("click",e=>{
   const tp=e.target.closest("[data-tprint]");if(tp){const t=TOURS.find(x=>x.id==tp.dataset.tprint);if(t)tourZettel(t);return}
   const d=e.target.closest("[data-tdel]");
-  if(d){const w=d.closest("[data-tdelw]");w.innerHTML='<span style="font-size:15px;color:var(--red)">Wirklich löschen? Die Lieferscheine werden storniert.</span> <button class="btn danger sm" data-tdelok="'+d.dataset.tdel+'">Ja, löschen</button> <button class="btn ghost sm" data-tdelno="1">Abbrechen</button>';return}
+  if(d){const w=d.closest("[data-tdelw]");w.innerHTML='<span style="font-size:15px;color:var(--red)">Wirklich löschen? Die Lieferscheine werden storniert.</span> '+grundFeld("tGrund_"+d.dataset.tdel)+' <button class="btn danger sm" data-tdelok="'+d.dataset.tdel+'">Ja, löschen</button> <button class="btn ghost sm" data-tdelno="1">Abbrechen</button>';return}
   if(e.target.closest("[data-tdelno]"))return renderPlan();
   const ok=e.target.closest("[data-tdelok]");
-  if(ok){const t=TOURS.find(x=>x.id==ok.dataset.tdelok);if(t&&!["unterwegs","erledigt"].includes(t.status))tourLoeschen(t);else toast("Die Tour ist schon unterwegs oder erledigt und kann nicht gelöscht werden.");refresh();renderPlan();return}
+  if(ok){const t=TOURS.find(x=>x.id==ok.dataset.tdelok);const gf=document.getElementById("tGrund_"+ok.dataset.tdelok);if(t&&!["unterwegs","erledigt"].includes(t.status))tourLoeschen(t,gf?gf.value.trim():"");else toast("Die Tour ist schon unterwegs oder erledigt und kann nicht gelöscht werden.");refresh();renderPlan();return}
   const b=e.target.closest("[data-rel]");if(!b)return;const ids=b.dataset.ids.split(",").map(Number),st=b.dataset.rel;let n=0;ids.forEach(id=>{const t=TOURS.find(x=>x.id===id);if(t&&t.status!==st&&!["unterwegs","erledigt"].includes(t.status)){t.status=st;saveTour(t);syncTourOrders(t);n++}});toast(n?n+(n===1?" Tour ":" Touren ")+(st==="freigegeben"?"freigegeben.":"zur Freigabe gesendet."):"Keine Änderung nötig.");renderPlan()});
 document.getElementById("pLkw").onchange=e=>{plan.lkw=e.target.value;const l=lkwOf(plan.lkw);if(l.verbrauch)document.getElementById("kVerb").value=l.verbrauch;renderPlan()};
 ["kVerb","kMaut","kLohn","kSpeed","kPal1","kPalN","kStartT","kMaxH","kMaxS","kLade"].forEach(id=>document.getElementById(id).addEventListener("change",renderPlan));
@@ -1338,10 +1342,10 @@ document.getElementById("bulk").addEventListener("click",e=>{
   if(e.target.id==="bClr"){SEL.clear();renderPlan()}
   /* Lieferscheine aus dem Planer entfernen: werden storniert (im Tab „Aufträge“ wiederherstellbar), Demo-Aufträge gelöscht */
   if(e.target.id==="bDel"||e.target.id==="bAll"){const alle=e.target.id==="bAll",n=alle?ordersOf(plan.start).length:sel.length;if(!n)return;
-    document.getElementById("bDelW").innerHTML='<span style="font-size:15px;color:var(--red)">'+(n===1?"1 Lieferschein":n+" Lieferscheine")+' wirklich entfernen? Sie werden storniert.</span> <button class="btn danger sm" id="bDelOk" data-alle="'+(alle?1:0)+'">Ja, entfernen</button> <button class="btn ghost sm" id="bDelNo">Abbrechen</button>';return}
+    document.getElementById("bDelW").innerHTML='<span style="font-size:15px;color:var(--red)">'+(n===1?"1 Lieferschein":n+" Lieferscheine")+' wirklich entfernen? Sie werden storniert.</span> '+grundFeld("bGrund")+' <button class="btn danger sm" id="bDelOk" data-alle="'+(alle?1:0)+'">Ja, entfernen</button> <button class="btn ghost sm" id="bDelNo">Abbrechen</button>';return}
   if(e.target.id==="bDelNo")return renderPlan();
-  if(e.target.id==="bDelOk"){const liste=e.target.dataset.alle==="1"?ordersOf(plan.start):sel;let n=0;
-    liste.forEach(o=>{SEL.delete(o.id);if(o.demo){delOrder(o);n++;return}if(o.tourId)return;const a=o.status;o.status="Storniert";saveOrder(o,"Aus dem Tourenplaner entfernt – Status "+a+" → Storniert");n++});
+  if(e.target.id==="bDelOk"){const liste=e.target.dataset.alle==="1"?ordersOf(plan.start):sel;let n=0;const gf=document.getElementById("bGrund"),grund=gf?gf.value.trim():"";
+    liste.forEach(o=>{SEL.delete(o.id);if(o.demo){delOrder(o);n++;return}if(o.tourId)return;const a=o.status;o.status="Storniert";orderNote(o,grund,"storno");saveOrder(o,"Aus dem Tourenplaner entfernt – Status "+a+" → Storniert"+(grund?" – Grund: "+grund:""));n++});
     {const sl=document.getElementById("scanLog");if(sl&&!ordersOf(plan.start).length)sl.innerHTML=""}
     toast(n+(n===1?" Lieferschein":" Lieferscheine")+" entfernt – im Tab „Aufträge“ wiederherstellbar.");refresh();renderPlan()}
 });
@@ -1618,7 +1622,7 @@ function afMatch(o){
   if(AF.datum==="ohne"&&d)return false;
   if(AF.datum==="tag"&&AF.tag&&d!==AF.tag)return false;
   if(AF.st.size&&!AF.st.has(o.status))return false;
-  if(AF.q){const b=bsById(o.bsId),hay=norm([o.nr,aid(o),o.kunde,o.bsName,b&&b.name,b&&bsAdr(b),o.adresse].join(" "));if(!norm(AF.q).split(" ").every(w=>hay.includes(w)))return false}
+  if(AF.q){const b=bsById(o.bsId),hay=norm([o.nr,aid(o),o.kunde,o.bsName,b&&b.name,b&&bsAdr(b),o.adresse,...(o.notizen||[]).map(n=>n.txt)].join(" "));if(!norm(AF.q).split(" ").every(w=>hay.includes(w)))return false}
   return true;
 }
 function renderOrders(){
@@ -1636,7 +1640,7 @@ function renderOrders(){
    '<div style="flex:2 1 260px"><label for="fQ">Suche</label><input id="fQ" type="search" placeholder="Lieferschein-Nr., Kunde oder Baustelle" value="'+esc(AF.q)+'"></div></div>'+
    '<div class="chips" style="margin-top:12px">'+STATI.map(s=>'<button class="chip'+(AF.st.has(s)?" on":"")+'" data-fst="'+s+'">'+esc(s)+' <span class="note" style="display:inline">'+(cnt[s]||0)+'</span></button>').join("")+(AF.st.size?'<button class="chip" data-fst="">Alle Status</button>':'')+'</div>';
   const rows=list.slice(0,300).map(o=>{const b=bsById(o.bsId),l=lockOf(o.id),late=o.lieferdatum&&o.lieferdatum<iso(today)&&!DONE.includes(o.status);
-    return '<tr data-ao="'+o.id+'" class="arow"><td><b>'+esc(o.nr||"–")+'</b>'+(o.demo?' <span class="tag">Demo</span>':'')+(l?' <span title="wird gerade bearbeitet">🔒</span>':'')+'<br><span class="note">'+aid(o)+'</span></td><td>'+esc(o.kunde||"–")+'</td><td>'+(b?((b.name||o.bsName)?esc(b.name||o.bsName)+'<br>':'')+'<span class="note">'+esc(bsAdr(b))+' · '+esc(b.id)+'</span>'+(b.notiz?'<span class="vm">📝 '+esc(b.notiz)+'</span>':''):'<span class="note">'+esc(o.adresse||"–")+'</span>'+(o.bsVorschlag&&o.bsVorschlag.length?'<br><span class="sp s-pruef">Baustelle bestätigen</span>':''))+'</td><td>'+(o.lieferdatum?'<span'+(late?' style="color:var(--red);font-weight:600"':'')+'>'+esc(deD(o.lieferdatum))+'</span>':'<span class="note">offen</span>')+(o.zeit?'<br><span class="note">'+esc(o.zeit)+'</span>':'')+'</td><td>'+esc(sto(o.ursprung)?sto(o.ursprung).name:o.ursprung)+(o.sto!==o.ursprung?' <span class="note" style="display:inline">→</span> <b>'+esc(sto(o.sto)?sto(o.sto).name:o.sto)+'</b>':'')+'</td><td>'+stPill(o.status)+(o.tourId?'<br><a href="#" data-t="'+o.tourId+'" style="color:var(--blue);font-size:13px">Tour #'+o.tourId+'</a>':'')+'</td><td class="r">'+fmt(+o.gew||0,1)+' t<br><span class="note">'+palOf(o)+' Pal.'+(o.fz&&o.fz.kran?' · Kran':'')+'</span></td><td><span class="note">'+esc(ago(o.updatedAt||o.createdAt))+(o.updatedBy?'<br>'+esc(who(o.updatedBy)):'')+'</span></td></tr>'}).join("");
+    return '<tr data-ao="'+o.id+'" class="arow"><td><b>'+esc(o.nr||"–")+'</b>'+(o.demo?' <span class="tag">Demo</span>':'')+(l?' <span title="wird gerade bearbeitet">🔒</span>':'')+'<br><span class="note">'+aid(o)+'</span></td><td>'+esc(o.kunde||"–")+((o.notizen||[]).length?'<span class="vm" title="'+esc((o.notizen||[]).length+" Notiz(en)")+'">📝 '+esc(o.notizen[o.notizen.length-1].txt.slice(0,90))+((o.notizen||[]).length>1?' (+'+(o.notizen.length-1)+')':'')+'</span>':'')+'</td><td>'+(b?((b.name||o.bsName)?esc(b.name||o.bsName)+'<br>':'')+'<span class="note">'+esc(bsAdr(b))+' · '+esc(b.id)+'</span>'+(b.notiz?'<span class="vm">📝 '+esc(b.notiz)+'</span>':''):'<span class="note">'+esc(o.adresse||"–")+'</span>'+(o.bsVorschlag&&o.bsVorschlag.length?'<br><span class="sp s-pruef">Baustelle bestätigen</span>':''))+'</td><td>'+(o.lieferdatum?'<span'+(late?' style="color:var(--red);font-weight:600"':'')+'>'+esc(deD(o.lieferdatum))+'</span>':'<span class="note">offen</span>')+(o.zeit?'<br><span class="note">'+esc(o.zeit)+'</span>':'')+'</td><td>'+esc(sto(o.ursprung)?sto(o.ursprung).name:o.ursprung)+(o.sto!==o.ursprung?' <span class="note" style="display:inline">→</span> <b>'+esc(sto(o.sto)?sto(o.sto).name:o.sto)+'</b>':'')+'</td><td>'+stPill(o.status)+(o.tourId?'<br><a href="#" data-t="'+o.tourId+'" style="color:var(--blue);font-size:13px">Tour #'+o.tourId+'</a>':'')+'</td><td class="r">'+fmt(+o.gew||0,1)+' t<br><span class="note">'+palOf(o)+' Pal.'+(o.fz&&o.fz.kran?' · Kran':'')+'</span></td><td><span class="note">'+esc(ago(o.updatedAt||o.createdAt))+(o.updatedBy?'<br>'+esc(who(o.updatedBy)):'')+'</span></td></tr>'}).join("");
   document.getElementById("aList").innerHTML=list.length?'<div class="tablecard scroll"><table class="stack atab"><thead><tr><th>Lieferschein</th><th>Kunde</th><th>Baustelle</th><th>Lieferdatum</th><th>Ursprung → zuständig</th><th>Status</th><th class="r">Menge</th><th>Geändert</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(list.length>300?'<p class="note">Die ersten 300 von '+list.length+' Treffern – Filter enger stellen.</p>':''):'<div class="card" style="padding:22px"><p class="note" style="margin:0">'+(base.length?"Keine Aufträge passen zu den Filtern.":"Noch keine Aufträge. Lieferscheine scannest du im Tourenplaner.")+'</p></div>';
 }
 function renderBaustellen(){
@@ -1679,16 +1683,27 @@ async function openOrder(id){
    '<div class="grp"><h4>Lieferung</h4><div class="params">'+inp("ld","Lieferdatum",o.lieferdatum,"date")+inp("zeit","Lieferzeitfenster",o.zeit,"text",'placeholder="z. B. bis 10:00"')+inp("gew","Gesamtgewicht t",+o.gew||0,"number",'step="0.01"')+inp("pal","Paletten / Kranhübe",palOf(o),"number",'min="1" step="1"')+'</div><label for="o_pos">Materialpositionen (eine pro Zeile: Menge Einheit Artikel)</label><textarea id="o_pos" rows="4"'+dis+'>'+esc(posText(o.positionen)||o.wareLang||"")+'</textarea></div>'+
    '<div class="grp"><h4>Benötigte Fahrzeugeigenschaften</h4><label class="sw" style="color:var(--ink);font-weight:400;margin:8px 0 0">Ladekran nötig<input type="checkbox" id="o_kran"'+(o.fz&&o.fz.kran?" checked":"")+dis+'></label><label class="sw" style="color:var(--ink);font-weight:400;margin:8px 0 0">Mitnahmestapler nötig<input type="checkbox" id="o_stap"'+(o.fz&&o.fz.stapler?" checked":"")+dis+'></label>'+inp("fzi","Weitere Anforderungen",o.fz&&o.fz.info,"text",'placeholder="z. B. max. 7,5 t Zufahrt, kein Sattelzug"')+'</div>'+
    '<div class="grp"><h4>Besondere Lieferhinweise</h4><textarea id="o_hin" rows="3"'+dis+'>'+esc(o.hinweis||"")+'</textarea>'+(o.doc&&o.doc.url?'<p style="margin:8px 0 0"><a href="'+esc(o.doc.url+(o.docSeite>1&&!/#/.test(o.doc.url)?"#page="+o.docSeite:""))+'" target="_blank" rel="noopener" style="color:var(--blue)">📎 '+esc(o.belegArt||"Lieferschein")+' öffnen ('+esc(o.doc.name)+(o.docSeite?', Seite '+o.docSeite:'')+')</a></p>':'')+'</div>'+
+   '<div class="grp" id="oNotes"></div>'+
    '<details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center">Änderungsverlauf ('+(o.hist||[]).length+')</summary><ul class="tlist">'+([...(o.hist||[])].reverse().map(h=>'<li><span class="note" style="flex:none;min-width:120px">'+esc(new Date(h.at).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"}))+'</span><span>'+esc(h.txt)+'</span><span class="note" style="flex:none">'+esc(who(h.by))+'</span></li>').join("")||'<li class="note">Noch keine Einträge (Altauftrag).</li>')+'</ul></details>'+
    '<div id="oMsg"></div><div class="row" style="margin-top:20px;justify-content:flex-end;flex-wrap:wrap">'+(OPENSTAT.concat(["Zur Freigabe","Freigegeben","In Tour eingeplant"]).includes(o.status)?'<button class="btn ghost" id="oProp" style="flex:none;margin-right:auto">↗ Anderem Standort vorschlagen</button>':'')+'<button class="btn ghost" id="oCancel" style="flex:none">'+(ro?"Schließen":"Abbrechen")+'</button>'+(ro?'':'<button class="btn" id="oSave" style="flex:none">Sichern</button>')+'</div>';
   ov.classList.add("show");
+  let rev0=baseRev;
+  /* Notizen: jederzeit ergänzbar (sofort gespeichert), nie löschbar */
+  const notesDraw=()=>{const box=document.getElementById("oNotes");if(!box)return;const ns=o.notizen||[],st=o.status==="Storniert";
+    box.innerHTML='<h4>'+(st?"Notizen zur Stornierung":"Notizen")+'</h4>'+(ns.length?'<ul class="tlist">'+[...ns].reverse().map(n=>'<li><span style="flex:1;white-space:pre-line">'+(n.art==="storno"?'<b>Stornogrund:</b> ':'')+esc(n.txt)+'</span><span class="note" style="flex:none">'+esc(who(n.by))+' · '+esc(new Date(n.at).toLocaleString("de-DE",{dateStyle:"short",timeStyle:"short"}))+'</span></li>').join("")+'</ul>':'<p class="note" style="margin:4px 0 0">'+(st?"Noch keine Notiz – bitte festhalten, warum storniert wurde.":"Noch keine Notizen.")+'</p>')+
+     (ro?'':'<label for="o_note">Neue Notiz</label><div class="row" style="flex-wrap:wrap"><textarea id="o_note" rows="2" maxlength="1000" placeholder="'+(st?"z. B. Kunde hat abgesagt, Ware kommt mit Auftrag 4711":"z. B. Kunde ruft vorher an")+'" style="flex:1 1 260px"></textarea><button class="btn" id="oNoteGo" style="flex:none;align-self:flex-end">Notiz hinzufügen</button></div><p class="note" style="margin:6px 0 0">Notizen bleiben dauerhaft gespeichert – mit Datum und Namen – und können nicht gelöscht werden.</p>')};
+  notesDraw();resolveNames((o.notizen||[]).map(n=>n.by)).then(ch=>{if(ch)notesDraw()});
+  document.getElementById("oNotes").onclick=async e=>{if(e.target.id!=="oNoteGo")return;const ta=document.getElementById("o_note");const v=ta.value.trim();if(!v)return toast("Bitte erst eine Notiz eingeben.");
+    orderNote(o,v,"notiz");saveOrder(o,"Notiz: "+v.slice(0,200));rev0=o.rev||0;notesDraw();toast("Notiz gespeichert.")};
+  {const so=document.getElementById("o_status");if(so&&!ro){const gw=document.createElement("div");gw.id="o_grundW";gw.style.cssText="grid-column:1/-1;display:none";gw.innerHTML='<label for="o_grund">Grund der Stornierung</label><input id="o_grund" maxlength="1000" placeholder="z. B. Kunde hat abgesagt">';so.closest("div").after(gw);
+    so.addEventListener("change",()=>{gw.style.display=so.value==="Storniert"&&o.status!=="Storniert"?"":"none"})}}
   document.getElementById("mClose").onclick=close;document.getElementById("oCancel").onclick=close;
   {const op=document.getElementById("oProp");if(op)op.onclick=()=>{close();proposeDlg({type:"auftrag",ids:[o.id],from:o.sto})}}
   {const bs=document.getElementById("o_bs");if(bs)bs.addEventListener("change",()=>{const bb=bsById(bs.value);document.getElementById("o_bsvm").innerHTML=bb&&bb.notiz?'<span class="vm">📝 '+esc(bb.notiz)+'</span>':''})}
   const sv=document.getElementById("oSave");if(!sv)return;
   sv.onclick=async()=>{
     const g=k=>{const e=document.getElementById("o_"+k);return e?e.value.trim():""};
-    if(ST.db){try{const cd=await ST.db.doc("auftraege/o"+o.id).get();if(cd.exists&&(cd.data().rev||0)!==baseRev){const d=cd.data();await resolveNames([d.updatedBy]);document.getElementById("oMsg").innerHTML='<div class="hint warn" style="margin-top:14px"><div><b>Nicht gespeichert:</b> '+esc(who(d.updatedBy))+' hat den Auftrag inzwischen geändert. Bitte schließen und neu öffnen.</div></div>';return}}catch(e){}}
+    if(ST.db){try{const cd=await ST.db.doc("auftraege/o"+o.id).get();if(cd.exists&&(cd.data().rev||0)!==rev0){const d=cd.data();await resolveNames([d.updatedBy]);document.getElementById("oMsg").innerHTML='<div class="hint warn" style="margin-top:14px"><div><b>Nicht gespeichert:</b> '+esc(who(d.updatedBy))+' hat den Auftrag inzwischen geändert. Bitte schließen und neu öffnen.</div></div>';return}}catch(e){}}
     const ch=[],set=(k,v,lab,show)=>{const a=o[k];if(JSON.stringify(a??"")!==JSON.stringify(v??"")){ch.push(lab+": "+(show?show(a):(a||"–"))+" → "+(show?show(v):(v||"–")));o[k]=v}};
     set("nr",g("nr"),"Lieferschein");set("kunde",g("kunde"),"Kunde");
     const adrOld=o.adresse;set("strasse",g("str"),"Straße");set("hausnr",g("hnr"),"Hausnr.");set("plz",g("plz"),"PLZ");set("ortName",g("ort"),"Ort");
@@ -1709,7 +1724,9 @@ async function openOrder(id){
     if(zst!==o.sto&&!o.tourId){ch.push("Zuständig: "+sto(o.sto).name+" → "+sto(zst).name);o.sto=zst;o.fix="auto"}
     if(nst!==o.status){const tt=o.tourId&&TOURS.find(x=>x.id==o.tourId);
       if(tt&&OPENSTAT.concat(["Storniert"]).includes(nst)){const i=tt.stops.findIndex(x=>x.auftragId==o.id);if(i>=0){tt.stops.splice(i,1);saveTour(tt)}o.tourId=null;ch.push("Aus Tour #"+tt.id+" genommen")}
-      ch.push("Status: "+o.status+" → "+nst);o.status=nst}
+      ch.push("Status: "+o.status+" → "+nst);
+      if(nst==="Storniert"){const gr=g("grund");if(orderNote(o,gr,"storno"))ch.push("Grund: "+gr)}
+      o.status=nst}
     if(OPENSTAT.includes(o.status))checkOrder(o);
     if(!ch.length){close();return}
     saveOrder(o,ch.join("; "));close();toast("Auftrag gesichert.");refresh();
