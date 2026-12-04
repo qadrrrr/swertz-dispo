@@ -155,6 +155,12 @@ Manche Neuerungen brauchen eine Ergänzung in der Datenbank, zum Beispiel das **
 2. Den aktuellen Inhalt von [`supabase/schema.sql`](../supabase/schema.sql) hineinkopieren und auf **„Run“** klicken. Das ist gefahrlos: Bestehende Daten bleiben erhalten.
 3. Danach optional den Zugriffstest ausführen. Am Ende muss „ALLE TESTS BESTANDEN“ stehen.
 
+## Netlify: Guthaben (Credits)
+
+Netlify rechnet mit Guthaben: Jede Veröffentlichung (zusammengeführter Pull Request) kostet 15 Credits. Im kostenlosen Tarif gibt es nur 300 Credits im Monat – sind sie aufgebraucht, werden neue Fassungen **nicht** veröffentlicht (in Netlify steht dann „Ready to publish“ bzw. „Deploy skipped“). Seit dem 04.12.2026 läuft das Projekt im Tarif **Personal** (1000 Credits im Monat).
+
+Wurde eine Veröffentlichung übersprungen, holt Netlify sie nicht von selbst nach: Dann den nächsten Pull Request zusammenführen oder in Netlify unter „Deploys“ → „Trigger deploy“ neu veröffentlichen.
+
 ## Übersicht der Dateien
 
 | Datei | Wofür |
