@@ -69,6 +69,9 @@ Plan:
 - Notizen an Aufträgen/Belegen: `o.notizen` [{at,by,art:"storno"|"notiz",txt}], nur anhängen, nie löschen; zusätzlich im Verlauf. Beim Stornieren (Auftragsfenster, Planer „entfernen“, Tour löschen) optionaler Grund.
 - Neue-Version-Hinweis: prüft alle 5 Min. index.html + swertz-cloud.js und bietet „Jetzt neu laden“ an.
 - Tourenplaner der Zentrale (PROF.sto "all"): zeigt nur selbst angelegte Belege (`createdBy`) und Touren (`by`). Planung eines Standorts sieht die Zentrale nach „Standort wechseln“. Andere Tabs (Heute, Wochenplan, Aufträge) zeigen der Zentrale weiter alles.
+- Fuhrpark: alle Angemeldeten sehen alle LKW (RLS `fahrzeuge` lesen = true; ändern nur eigener Standort/Zentrale). Im Programm `LKW_ALL` (Fuhrpark-Anzeige) und `LKW` (nur erlaubte – Planung, Heute, Wochenplan). Fremde LKW öffnen nur zum Ansehen.
+- Tourenplaner: „Anderem Standort vorschlagen“ für ausgewählte Belege und bei Überlast für die übrigen Aufträge.
+- Fahrerwechsel am Tag (Schritt 3): je LKW+Liefertag in localStorage `sw_wechsel`; jeder Fahrer hat eigene Max. Arbeitszeit, Einsatzende = letzter Wechsel + Max. Arbeitszeit. Touren speichern `fahrerFix` (z. B. „A → B (Wechsel 10:00)“).
 - Offen: Lieferscheine (Klärung durch Qadr), Export der Altdaten aus dem Claude-Artefakt.
 
 ## Arbeitsweise

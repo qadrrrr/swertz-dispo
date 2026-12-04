@@ -347,9 +347,10 @@ drop policy if exists eigenes_aendern on public.profile;
 create policy eigenes_aendern on public.profile for update to authenticated
   using (id = auth.uid()) with check (id = auth.uid());
 
--- Fahrzeuge
+-- Fahrzeuge: alle Angemeldeten sehen alle LKW (Fuhrpark-Übersicht über alle Standorte);
+-- anlegen, ändern und löschen nur der eigene Standort bzw. die Zentrale
 drop policy if exists lesen on public.fahrzeuge;
-create policy lesen on public.fahrzeuge for select to authenticated using (public.darf(sto));
+create policy lesen on public.fahrzeuge for select to authenticated using (true);
 drop policy if exists anlegen on public.fahrzeuge;
 create policy anlegen on public.fahrzeuge for insert to authenticated with check (public.darf(sto));
 drop policy if exists aendern on public.fahrzeuge;

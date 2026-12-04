@@ -79,7 +79,9 @@ select test.ok((select count(*) from public.auftraege) = 3, 'Moers sieht seine 3
 -- ---------------- Goch ----------------
 select test.als('00000000-0000-0000-0000-00000000000c');
 insert into public.fahrzeuge (id, daten) values ('goc0', '{"sto":"goc","bez":"LKW Goch 1"}');
-select test.ok((select count(*) from public.fahrzeuge) = 1, 'Goch sieht nur sein eigenes Fahrzeug');
+select test.ok((select count(*) from public.fahrzeuge) = 2, 'Goch sieht alle LKW (auch Moers) im Fuhrpark');
+select test.verboten($$update public.fahrzeuge set daten = daten || '{"bez":"X"}' where id = 'moe0'$$,
+                     'Goch darf den Moers-LKW nicht ändern');
 select test.ok((select count(*) from public.auftraege) = 0, 'Goch sieht keine Aufträge von Moers');
 select test.ok((select count(*) from public.touren) = 0, 'Goch sieht keine Touren von Moers');
 select test.ok((select count(*) from public.baustellen) = 0, 'Goch sieht keine Baustellen von Moers');
@@ -108,11 +110,12 @@ select test.verboten($$delete from public.fahrer where id = 'fa1'$$, 'Moers darf
 insert into public.fahrer (id, daten) values ('fa3', '{"sto":"moe","name":"Fahrer Moers"}');
 select test.ok((select sto from public.fahrer where id = 'fa3') = 'moe', 'Fahrer gehört automatisch zu seinem Heimat-Standort');
 select test.als('00000000-0000-0000-0000-00000000000c');
-select test.ok((select count(*) from public.fahrzeuge where id = 'moe0') = 0, 'Goch sieht den Moers-LKW trotzdem nicht');
+select test.verboten($$update public.fahrzeuge set daten = daten || '{"fahrerId":"fa1"}' where id = 'moe0'$$, 'Goch darf am Moers-LKW keinen Fahrer eintragen');
 
 -- ---------------- Neuer Nutzer ohne Standort ----------------
 select test.als('00000000-0000-0000-0000-00000000000d');
-select test.ok((select count(*) from public.fahrzeuge) = 0, 'Nutzer ohne Standort sieht nichts');
+select test.ok((select count(*) from public.auftraege) = 0, 'Nutzer ohne Standort sieht keine Aufträge');
+select test.verboten($$insert into public.fahrzeuge (id, daten) values ('x9', '{"sto":"moe"}')$$, 'Nutzer ohne Standort darf keine LKW anlegen');
 select test.verboten($$insert into public.fahrzeuge (id, daten) values ('n1', '{"sto":"moe"}')$$,
                      'Nutzer ohne Standort darf nichts anlegen');
 
