@@ -1647,7 +1647,7 @@ function renderAcct(){renderGruss();
   document.getElementById("acctDot").style.cssText=m?dotS(sto(m).col):PROF.sto?"background:var(--blue)":"background:var(--mut)";
   const w=document.getElementById("mineWrap");w.hidden=!m;document.getElementById("mineSw").checked=MINE();
   document.getElementById("mineLbl").textContent="Nur "+(m?stoName(m):"mein Standort");
-  document.getElementById("acctMenu").innerHTML=PROF.sto?'<p class="note" style="margin:2px 4px 8px">Angemeldet als<br><b style="color:var(--ink)">'+(m?"Standort "+esc(stoName(m)):"Zentrale – alle Standorte")+'</b>'+(PROF.remember?'<br>bleibt gespeichert':'<br>nur bis zum Schließen')+'</p>'+(m?'<label class="sw" style="color:var(--ink);font-weight:400;margin:0 4px">Nur Daten von '+esc(stoName(m))+'<input type="checkbox" id="mOnly"'+(MINE()?" checked":"")+'></label>':'')+(DN()==="default"?'<button class="mi" data-acct="notif">🔔 Desktop-Benachrichtigungen einschalten</button>':'')+'<button class="mi" data-acct="switch">Standort wechseln</button><button class="mi" data-acct="logout">Abmelden</button>':'<button class="mi" data-acct="switch">Anmelden</button>';
+  document.getElementById("acctMenu").innerHTML=PROF.sto?'<p class="note" style="margin:2px 4px 8px">Angemeldet als<br><b style="color:var(--ink)">'+(m?"Standort "+esc(stoName(m)):"Zentrale – alle Standorte")+'</b>'+(PROF.remember?'<br>bleibt gespeichert':'<br>nur bis zum Schließen')+'</p>'+(m?'<label class="sw" style="color:var(--ink);font-weight:400;margin:0 4px">Nur Daten von '+esc(stoName(m))+'<input type="checkbox" id="mOnly"'+(MINE()?" checked":"")+'></label>':'')+(DN()==="default"?'<button class="mi" data-acct="notif">🔔 Desktop-Benachrichtigungen einschalten</button>':'')+'<button class="mi" data-acct="switch">Standort wechseln</button>'+(window.SW_CLOUD&&SW_CLOUD.passwortAendern?'<button class="mi" data-acct="pw">🔑 Passwort ändern</button>':'')+'<button class="mi" data-acct="logout">Abmelden</button>':'<button class="mi" data-acct="switch">Anmelden</button>';
 }
 function enforceMine(){
   const m=myS(),on=MINE();document.body.classList.toggle("mine",on);
@@ -1657,7 +1657,7 @@ function enforceMine(){
 }
 document.getElementById("lGrid").addEventListener("click",e=>{const b=e.target.closest("[data-login]");if(b)doLogin(b.dataset.login)});
 document.getElementById("acctBtn").onclick=e=>{e.stopPropagation();const mm=document.getElementById("acctMenu");renderAcct();mm.hidden=!mm.hidden;document.getElementById("acctBtn").setAttribute("aria-expanded",String(!mm.hidden))};
-document.getElementById("acctMenu").addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("[data-acct]");if(!b)return;document.getElementById("acctMenu").hidden=true;if(b.dataset.acct==="logout")doLogout();else if(b.dataset.acct==="notif")deskAn();else showLogin()});
+document.getElementById("acctMenu").addEventListener("click",e=>{e.stopPropagation();const b=e.target.closest("[data-acct]");if(!b)return;document.getElementById("acctMenu").hidden=true;if(b.dataset.acct==="logout")doLogout();else if(b.dataset.acct==="notif")deskAn();else if(b.dataset.acct==="pw")SW_CLOUD.passwortAendern();else showLogin()});
 document.getElementById("acctMenu").addEventListener("change",e=>{if(e.target.id==="mOnly")setOnly(e.target.checked)});
 document.addEventListener("click",()=>{const mm=document.getElementById("acctMenu");if(mm)mm.hidden=true});
 document.getElementById("mineSw").onchange=e=>setOnly(e.target.checked);

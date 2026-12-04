@@ -152,14 +152,18 @@
     };
   }
 
-  function passwortMaske(einladung) {
+  // aendern = true: freiwillig aus dem Programm heraus (mit Abbrechen), sonst nach Einladungs-/Wiederherstellungs-Link
+  function passwortMaske(einladung, aendern) {
     return new Promise(function (fertig) {
       var d = maske(
-        "<h2>" + (einladung ? "Willkommen!" : "Neues Passwort") + "</h2><p>Bitte legen Sie Ihr " + (einladung ? "" : "neues ") +
+        "<h2>" + (einladung ? "Willkommen!" : aendern ? "Passwort ändern" : "Neues Passwort") + "</h2><p>Bitte legen Sie Ihr " + (einladung ? "" : "neues ") +
         "Passwort fest (mindestens 10 Zeichen).</p><form id=\"swcF\" novalidate>" +
         '<label for="swcP">Neues Passwort</label><input id="swcP" type="password" autocomplete="new-password">' +
         '<label for="swcQ">Passwort wiederholen</label><input id="swcQ" type="password" autocomplete="new-password">' +
-        '<button type="submit" id="swcG">Passwort speichern</button><div class="m" aria-live="polite"></div></form>');
+        '<button type="submit" id="swcG">Passwort speichern</button>' +
+        (aendern ? '<button type="button" class="l" id="swcX">Abbrechen</button>' : "") +
+        '<div class="m" aria-live="polite"></div></form>');
+      if (aendern) d.querySelector("#swcX").onclick = function () { d.remove(); fertig(false); };
       d.querySelector("#swcF").onsubmit = function (ev) {
         ev.preventDefault();
         var a = d.querySelector("#swcP").value, b = d.querySelector("#swcQ").value;
@@ -167,7 +171,23 @@
         if (a !== b) { meldung(d, "Die beiden Passwörter sind nicht gleich."); return; }
         var k = d.querySelector("#swcG"); k.disabled = true;
         sb.auth.updateUser({ password: a }).then(function (r) {
-          if (r.error) { k.disabled = false; meldung(d, "Das hat nicht geklappt: " + r.error.message); return; }
+          if (r.error) {
+            k.disabled = false;
+            var m = String(r.error.message || "");
+            meldung(d, /different from the old/i.test(m) ? "Das neue Passwort muss sich vom bisherigen unterscheiden."
+              : /reauthenticat|recent login/i.test(m) ? "Aus Sicherheitsgründen bitte einmal abmelden, wieder anmelden und es dann erneut versuchen."
+              : /fetch|network/i.test(m) ? "Keine Verbindung zum Server. Bitte Internetverbindung prüfen."
+              : "Das hat nicht geklappt: " + m);
+            return;
+          }
+          if (aendern) {
+            meldung(d, "Ihr neues Passwort ist gespeichert.", true);
+            k.textContent = "Fertig"; k.disabled = false; k.type = "button";
+            var x = d.querySelector("#swcX"); if (x) x.remove();
+            k.onclick = function () { d.remove(); fertig(true); };
+            d.querySelector("#swcF").onsubmit = function (e2) { e2.preventDefault(); d.remove(); fertig(true); };
+            return;
+          }
           try { history.replaceState(null, "", location.pathname); } catch (e) {}
           d.remove(); fertig();
         });
@@ -532,6 +552,7 @@
     darf: function (sto) { return ICH.sto === "all" || (!!ICH.sto && sto === ICH.sto) || (!ICH.sto && !!gemerkt && (gemerkt.sto === "all" || gemerkt.sto === sto)); },
     name: function () { return (ICH.profil && ICH.profil.name) || ICH.mail || (gemerkt && gemerkt.name) || "Ihrem Konto"; },
     abmelden: abmelden,
+    passwortAendern: function () { return passwortMaske(false, true); },
     bereit: bereit
   };
 })();
