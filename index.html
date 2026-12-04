@@ -449,9 +449,9 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
   </div>
 </section>
 <section class="view band" id="v-fuhrpark">
-  <div class="head"><div><h2>Fuhrpark &amp; Fahrer</h2><p class="note" id="fSync"></p></div><button class="btn" id="fAdd">Fahrzeug hinzufügen</button></div>
+  <div class="head"><div><h2>Fuhrpark &amp; Fahrer</h2><p class="note" id="fSync"></p></div><div class="row" style="flex:none;gap:10px;flex-wrap:wrap"><button class="btn ghost" id="drvAdd">Fahrer anlegen</button><button class="btn" id="fAdd">Fahrzeug hinzufügen</button></div></div>
   <div id="fleet"></div>
-  <section class="stogrp" id="drvBox"><div class="stohead"><div><h3>Fahrer</h3><p class="note" style="margin:2px 0 0">Fahrer gehören zu einem Heimat-Standort, können aber jedem LKW zugeteilt werden – auch an einem anderen Standort.</p></div><button class="btn ghost" id="drvAdd" style="min-height:40px;padding:6px 14px;font-size:15px">+ Fahrer anlegen</button></div><div id="drvList"></div></section>
+  <section class="stogrp" id="drvBox"><div id="drvList"></div></section>
   <p class="note" style="margin-top:18px">Nutzlast und Verbrauch fließen direkt in den Tourenplaner. Höhe, Länge und Gewicht braucht später das LKW-Routing für Brücken und Durchfahrtsverbote.</p>
 </section>
 </main>
@@ -574,17 +574,21 @@ function renderFleet(){
     '<div class="specs"><div><b>'+fmt(nl(f),1)+' t</b><span>Nutzlast</span></div><div><b>'+fmt(+f.zgg||0,1)+' t</b><span>zul. Gesamt</span></div><div><b>'+fmt(+f.leer||0,1)+' t</b><span>Leergewicht</span></div><div><b>'+fmt(+f.hoehe||0,2)+' m</b><span>Höhe</span></div><div><b>'+fmt(+f.laenge||0,1)+' m</b><span>Länge</span></div><div><b>'+fmt(+f.verbrauch||0,0)+' l</b><span>je 100 km</span></div></div>'+
     (nextTerm(f)?'<div style="margin-top:10px">'+termPill(nextTerm(f))+((f.termine||[]).filter(x=>!x.done).length>1?' <span class="note" style="display:inline">+'+((f.termine||[]).filter(x=>!x.done).length-1)+' weitere</span>':'')+'</div>':'')+'<div class="tags">'+kr+[f.fs&&"Klasse "+f.fs,f.achsen&&f.achsen+" Achsen",f.stapler&&"Mitnahmestapler",f.euro,tours&&tours+" offene Touren"].filter(Boolean).map(t=>'<span class="tag">'+esc(t)+'</span>').join("")+(fremd?'<span class="tag" style="background:var(--blue-soft);color:var(--blue)">Fahrer aus '+esc(sto(dv.sto).name)+'</span>':'')+(doppelt.length?'<span class="tag warnt">Fahrer auch auf '+esc(doppelt.map(l=>l.bez||"LKW").join(", "))+'</span>':'')+'</div>'+
     (darfSto(f.sto)?'<div class="fwahl"><label for="fq_'+esc(f.id)+'">Fahrer</label><select id="fq_'+esc(f.id)+'" data-fsel="'+esc(f.id)+'">'+drvOptions(FLEET.find(x=>x.id===f.id)||f)+'</select></div>':'')+'</div>'};
-  el.innerHTML=STO.filter(st=>!MINE()||st.id===myS()).map(st=>{const vs=LKW.filter(f=>f.sto===st.id);return '<section class="stogrp"><div class="stohead"><div><h3>'+esc(st.name)+' <span class="note" style="display:inline;font-weight:400">· '+vs.length+' LKW</span></h3><p class="note" style="margin:2px 0 0">'+esc(st.adr)+'</p></div><button class="btn ghost" data-addsto="'+st.id+'" style="min-height:40px;padding:6px 14px;font-size:15px">+ LKW hinzufügen</button></div><div class="fleet">'+(vs.length?vs.map(f=>card(f,LKW.indexOf(f))).join(""):'<p class="note">Noch kein LKW für diesen Standort.</p>')+'</div></section>'}).join("")+(LKW.some(f=>!STO.some(st=>st.id===f.sto))?'<section class="stogrp"><div class="stohead"><h3>Ohne Standort</h3></div><div class="fleet">'+LKW.filter(f=>!STO.some(st=>st.id===f.sto)).map(f=>card(f,LKW.indexOf(f))).join("")+'</div></section>':'');
+  el.innerHTML=STO.filter(st=>!MINE()||st.id===myS()).map(st=>{const vs=LKW.filter(f=>f.sto===st.id);return '<section class="stogrp"><div class="stohead"><div><h3>'+esc(st.name)+' <span class="note" style="display:inline;font-weight:400">· '+vs.length+' LKW</span></h3><p class="note" style="margin:2px 0 0">'+esc(st.adr)+'</p></div><span style="display:flex;gap:8px;flex-wrap:wrap">'+(darfSto(st.id)?'<button class="btn ghost" data-adddrv="'+st.id+'" style="min-height:40px;padding:6px 14px;font-size:15px">+ Fahrer zuteilen</button>':'')+'<button class="btn ghost" data-addsto="'+st.id+'" style="min-height:40px;padding:6px 14px;font-size:15px">+ LKW hinzufügen</button></span></div><div class="fleet">'+(vs.length?vs.map(f=>card(f,LKW.indexOf(f))).join(""):'<p class="note">Noch kein LKW für diesen Standort.</p>')+'</div>'+drvBlock(st)+'</section>'}).join("")+(LKW.some(f=>!STO.some(st=>st.id===f.sto))?'<section class="stogrp"><div class="stohead"><h3>Ohne Standort</h3></div><div class="fleet">'+LKW.filter(f=>!STO.some(st=>st.id===f.sto)).map(f=>card(f,LKW.indexOf(f))).join("")+'</div></section>':'');
 }
+const drvSort=(a,b)=>String(a.name).localeCompare(String(b.name),"de");
+function drvCard(d){const ls=lkwMitFahrer(d.id);
+  return'<button class="drv" data-drv="'+esc(d.id)+'"><span class="av" style="background:'+AVC[(DRIVERS.indexOf(d))%AVC.length]+'">'+esc(initials(d.name))+'</span><span><span class="nm">'+esc(d.name)+'</span><br><span class="sub">'+esc([d.fs&&"Klasse "+d.fs,d.tel].filter(Boolean).join(" · ")||"–")+'</span><br><span class="sub" style="color:'+(ls.length?'var(--ink)':'var(--mut)')+'">'+(ls.length?'fährt '+esc(ls.map(l=>(l.bez||"LKW")+(l.sto!==d.sto&&sto(l.sto)?" ("+sto(l.sto).name+")":"")).join(", ")):'gerade keinem LKW zugeteilt')+'</span></span></button>'}
+/* Fahrer, die einem Standort zugeteilt sind – im Abschnitt des Standorts */
+function drvBlock(st){const ds=DRIVERS.filter(d=>d.sto===st.id).sort(drvSort);
+  return'<div style="margin-top:16px"><h4 style="margin:0;font-size:16px">Fahrer in '+esc(st.name)+' <span class="note" style="display:inline;font-weight:400">· '+ds.length+'</span></h4>'+
+   (ds.length?'<div class="drvlist">'+ds.map(drvCard).join("")+'</div>':'<p class="note" style="margin:6px 0 0">Noch keine Fahrer zugeteilt.'+(darfSto(st.id)?' Mit „+ Fahrer zuteilen“ anlegen.':'')+'</p>')+'</div>'}
 function renderDrivers(){
   const el=document.getElementById("drvList");if(!el)return;
-  const zeig=d=>!MINE()||d.sto===myS()||lkwMitFahrer(d.id).some(l=>l.sto===myS());
-  const ds=DRIVERS.filter(zeig);
-  const grp=[...STO.map(st=>({st,ds:ds.filter(d=>d.sto===st.id)})),{st:{name:"Ohne Standort"},ds:ds.filter(d=>!sto(d.sto))}].filter(g=>g.ds.length);
+  const ohne=DRIVERS.filter(d=>!sto(d.sto)).sort(drvSort);
   el.innerHTML=(dState==="fehlt"?'<div class="hint warn" style="margin-top:12px"><div>Die Fahrerliste ist in der Datenbank noch nicht eingerichtet. Bitte <b>supabase/schema.sql</b> in Supabase einmal erneut ausführen (Anleitung: docs/SUPABASE-EINRICHTUNG.md).</div></div>':'')+
-   (grp.length?grp.map(g=>'<h4 style="margin:18px 0 0;font-size:16px">'+esc(g.st.name)+' <span class="note" style="display:inline;font-weight:400">· '+g.ds.length+' Fahrer</span></h4><div class="drvlist">'+g.ds.sort((a,b)=>String(a.name).localeCompare(String(b.name),"de")).map((d,i)=>{const ls=lkwMitFahrer(d.id);
-     return'<button class="drv" data-drv="'+esc(d.id)+'"><span class="av" style="background:'+AVC[(DRIVERS.indexOf(d))%AVC.length]+'">'+esc(initials(d.name))+'</span><span><span class="nm">'+esc(d.name)+'</span><br><span class="sub">'+esc([d.fs&&"Klasse "+d.fs,d.tel].filter(Boolean).join(" · ")||"–")+'</span><br><span class="sub" style="color:'+(ls.length?'var(--ink)':'var(--mut)')+'">'+(ls.length?'fährt '+esc(ls.map(l=>(l.bez||"LKW")+(l.sto!==d.sto&&sto(l.sto)?" ("+sto(l.sto).name+")":"")).join(", ")):'gerade keinem LKW zugeteilt')+'</span></span></button>'}).join("")+'</div>').join("")
-   :'<p class="note" style="margin-top:12px">Noch keine Fahrer angelegt. Mit „+ Fahrer anlegen“ beginnen – danach kann jeder Fahrer jedem LKW zugeteilt werden.</p>');
+   (ohne.length&&!MINE()?'<div class="stohead"><h3>Fahrer ohne Standort</h3></div><p class="note" style="margin:2px 0 0">Bitte einem Standort zuteilen (Fahrer anklicken → „Zugeteilter Standort“).</p><div class="drvlist">'+ohne.map(drvCard).join("")+'</div>':'');
+  document.getElementById("drvBox").hidden=!el.innerHTML;
 }
 function openDrv(id,stoId,nachher){
   const isNew=!id,d=isNew?{id:"fa-"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name:"",tel:"",fs:"CE",sto:stoId&&darfSto(stoId)?stoId:(myS()&&myS()!=="all"?myS():"moe"),notiz:""}:{...drvById(id)};
@@ -592,9 +596,9 @@ function openDrv(id,stoId,nachher){
   const ro=!isNew&&!darfSto(d.sto),dis=ro?" disabled":"";const ls=isNew?[]:lkwMitFahrer(d.id);
   const stos=STO.filter(x=>darfSto(x.id)||x.id===d.sto);
   md.innerHTML='<div class="mhead"><div><p class="note" style="margin:0">Fahrer</p><h2 style="font-size:28px">'+(isNew?"Fahrer anlegen":esc(d.name))+'</h2></div><button class="btn ghost sm" id="mClose" style="flex:none">Schließen ✕</button></div>'+
-   (ro?'<div class="hint warn" style="margin-top:12px"><div>Dieser Fahrer gehört zu <b>'+esc(sto(d.sto)?sto(d.sto).name:"einem anderen Standort")+'</b>. Ändern kann ihn nur dieser Standort oder die Zentrale. Einteilen können Sie ihn trotzdem am LKW.</div></div>':'')+
+   (ro?'<div class="hint warn" style="margin-top:12px"><div>Dieser Fahrer gehört zu <b>'+esc(sto(d.sto)?sto(d.sto).name:"einem anderen Standort")+'</b>. Ändern kann ihn nur dieser Standort oder die Zentrale. Einteilen können Sie ihn trotzdem am LKW.</div></div>':'<p class="note" style="margin:10px 0 0">Der Fahrer gehört zu diesem Standort. Auswählen kann ihn trotzdem jeder Standort für seine LKW.</p>')+
    '<div class="grp"><h4>Angaben</h4><div class="params"><div><label for="d_name">Name</label><input id="d_name" value="'+esc(d.name||"")+'" placeholder="Vorname Nachname"'+dis+'></div><div><label for="d_tel">Telefon</label><input id="d_tel" type="tel" value="'+esc(d.tel||"")+'" placeholder="0171 …"'+dis+'></div>'+
-   '<div><label for="d_sto">Heimat-Standort</label><select id="d_sto"'+dis+'>'+stos.map(x=>'<option value="'+x.id+'"'+(x.id===d.sto?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></div>'+
+   '<div><label for="d_sto">Zugeteilter Standort</label><select id="d_sto"'+dis+'>'+stos.map(x=>'<option value="'+x.id+'"'+(x.id===d.sto?" selected":"")+'>'+esc(x.name)+'</option>').join("")+'</select></div>'+
    '<div><label for="d_fs">Führerscheinklasse</label><select id="d_fs"'+dis+'>'+FS.map(x=>'<option'+(x===d.fs?" selected":"")+'>'+x+'</option>').join("")+'</select></div></div>'+
    '<label for="d_notiz">Notiz</label><input id="d_notiz" value="'+esc(d.notiz||"")+'" placeholder="z. B. fährt nur Kran-LKW, freitags frei"'+dis+'></div>'+
    (ls.length?'<p class="note" style="margin-top:12px">Fährt gerade: <b style="color:var(--ink)">'+esc(ls.map(l=>(l.bez||"LKW")+" ("+(sto(l.sto)?sto(l.sto).name:"")+")").join(", "))+'</b></p>':'')+
@@ -604,7 +608,8 @@ function openDrv(id,stoId,nachher){
   const sv=document.getElementById("dSave");if(sv)sv.onclick=async()=>{
     const n=document.getElementById("d_name").value.trim();if(!n){toast("Bitte den Namen des Fahrers eingeben.");return}
     Object.assign(d,{name:n,tel:document.getElementById("d_tel").value.trim(),sto:document.getElementById("d_sto").value,fs:document.getElementById("d_fs").value,notiz:document.getElementById("d_notiz").value.trim()});
-    if(await saveDrv(d)){close();toast(isNew?"Fahrer angelegt.":"Änderungen gesichert.");
+    const vorher=isNew?"":(drvById(d.id)||{}).sto;
+    if(await saveDrv(d)){close();toast(isNew?"Fahrer angelegt – zugeteilt zu "+(sto(d.sto)?sto(d.sto).name:"keinem Standort")+".":vorher!==d.sto?d.name+" ist jetzt "+(sto(d.sto)?sto(d.sto).name:"keinem Standort")+" zugeteilt.":"Änderungen gesichert.");
       // Name/Telefon an eigenen LKW mit diesem Fahrer nachziehen
       for(const f of FLEET.filter(x=>x.fahrerId===d.id&&darfSto(x.sto)&&(x.fahrer!==d.name||x.tel!==d.tel)))await saveVeh({...f,fahrer:d.name,tel:d.tel});
       if(nachher)await nachher(d);refresh()}
@@ -648,7 +653,7 @@ function openVeh(id,stoId){
   const d=document.getElementById("vDel");if(d)d.onclick=()=>{document.getElementById("delWrap").innerHTML='<span style="font-size:15px">Wirklich löschen?</span> <button class="btn danger" id="vDel2">Ja, löschen</button>';document.getElementById("vDel2").onclick=async()=>{await delVeh(f.id);close();toast("Fahrzeug gelöscht.");refresh()}};
 }
 document.getElementById("fAdd").onclick=()=>openVeh(null);
-document.getElementById("fleet").addEventListener("click",e=>{if(e.target.closest(".fwahl"))return;const a=e.target.closest("[data-addsto]");if(a)return openVeh(null,a.dataset.addsto);const b=e.target.closest("[data-veh]");if(b)openVeh(b.dataset.veh)});
+document.getElementById("fleet").addEventListener("click",e=>{if(e.target.closest(".fwahl"))return;const ad=e.target.closest("[data-adddrv]");if(ad)return openDrv(null,ad.dataset.adddrv);const dr=e.target.closest("[data-drv]");if(dr)return openDrv(dr.dataset.drv);const a=e.target.closest("[data-addsto]");if(a)return openVeh(null,a.dataset.addsto);const b=e.target.closest("[data-veh]");if(b)openVeh(b.dataset.veh)});
 document.getElementById("fleet").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches(".veh[data-veh]")){e.preventDefault();openVeh(e.target.dataset.veh)}});
 /* Fahrer direkt auf der LKW-Karte wechseln */
 document.getElementById("fleet").addEventListener("change",async e=>{const s=e.target.closest("[data-fsel]");if(!s)return;const f0=FLEET.find(x=>x.id===s.dataset.fsel);if(!f0)return;
