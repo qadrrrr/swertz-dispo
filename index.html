@@ -893,9 +893,14 @@ function renderWeeks(){
   let h='<p class="note" style="margin:0 0 10px">'+mon.toLocaleDateString("de-DE",{day:"numeric",month:"long"})+' – '+sat.toLocaleDateString("de-DE",{day:"numeric",month:"long",year:"numeric"})+'</p><div class="cal">';
   for(let i=0;i<6;i++){const d=new Date(mon);d.setDate(mon.getDate()+i);const di=iso(d),past=d<today;
     const ts=TOURS.filter(t=>t.date===di&&(fW==="all"||t.sto===fW)).sort((a,b)=>a.start<b.start?-1:1);
+    /* Offene Aufträge mit diesem Liefertag, die noch in keiner Tour sind (z. B. nach einem angenommenen Vorschlag) */
+    const oo=ALL.filter(o=>o.lieferdatum===di&&!o.tourId&&!o.demo&&["Noch nicht disponiert","In Prüfung","Neu"].includes(o.status)&&(fW==="all"||o.sto===fW));
+    const ooS=STO.map(x=>[x,oo.filter(o=>o.sto===x.id)]).filter(x=>x[1].length);
     h+='<div class="day'+(di===iso(today)?" today":"")+(past?" past":"")+'" data-day="'+di+'"><h4>'+WD[d.getDay()]+' <b>'+d.getDate()+'</b><span style="margin-left:auto;font-weight:500">'+(ts.length?ts.length+(ts.length===1?" Tour":" Touren"):"")+'</span></h4><div class="dayin">'+
       ts.map(t=>{const x=sto(t.sto),mv=!past&&!["unterwegs","erledigt"].includes(t.status);return '<button class="tc" data-t="'+t.id+'"'+(mv?' draggable="true"':'')+' style="border-color:'+ln(x.col)+';background:color-mix(in srgb,'+ln(x.col)+' 10%,var(--card))"><b>'+esc(t.start)+' · '+esc(x.name)+'</b><br>'+esc(lkwOf(t.lkw).bez||lkwOf(t.lkw).name)+'<div class="tcs"><span>'+t.stops.length+(t.stops.length===1?" Stopp":" Stopps")+(t.docs&&t.docs.length?' · 📎 '+t.docs.length:'')+(t.notizen&&t.notizen.length?' · 📝 '+t.notizen.length:'')+(t.fb&&t.fb.s?' · <span title="Feedback: '+SML[t.fb.s-1]+'">'+SMI[t.fb.s-1]+'</span>':'')+'</span><span class="st '+(TSC[t.status]||"")+'" style="font-size:12px;padding:1px 8px">'+esc(t.status)+'</span></div></button>'}).join("")+
-      (ts.length?'':'<p class="note" style="margin:4px 2px">'+(past?"–":"Keine Touren")+'</p>')+termsOn(di)+'</div></div>'}
+      (ts.length?'':'<p class="note" style="margin:4px 2px">'+(past?"–":"Keine Touren")+'</p>')+
+      ooS.map(([x,l])=>'<button class="tc" data-oplan="'+di+'|'+x.id+'" title="Noch keiner Tour zugeordnet – zum Einplanen öffnen" style="border-style:dashed;border-color:'+ln(x.col)+';background:var(--card)"><b>📋 '+l.length+(l.length===1?" offener Auftrag":" offene Aufträge")+'</b><br>'+esc(x.name)+' · noch nicht eingeplant<div class="tcs"><span>'+esc(l.slice(0,3).map(o=>o.kunde||o.nr||"").join(", "))+(l.length>3?" …":"")+'</span></div></button>').join("")+
+      termsOn(di)+'</div></div>'}
   h+='</div><div class="legend card" style="margin-top:14px;border-radius:var(--r)">'+STO.map(x=>'<span><span class="dot" style="'+dotS(x.col)+';border-radius:3px"></span>'+x.name+'</span>').join("")+'</div>';
   document.getElementById("weeks").innerHTML=h;
 }
@@ -1968,7 +1973,7 @@ async function vsAnswer(v,status,txt,lkwId){
   if(status==="angenommen"&&!(await vsAccept(v,lkwId)))return;
   const nv=Object.assign({},v,{status,ans:{at:new Date().toISOString(),by:ME.id||null,text:String(txt||"").slice(0,400)}});
   vsSeen.add(vsKey(nv));vsSaveSeen();await vsSave(nv);
-  toast(status==="angenommen"?"Übernommen – "+stoName(v.from)+" bekommt eine Meldung.":status==="abgelehnt"?"Abgelehnt – "+stoName(v.from)+" bekommt eine Meldung.":"Vorschlag zurückgezogen.");refresh();
+  toast(status==="angenommen"?(v.type==="auftrag"?"Übernommen – der Auftrag liegt jetzt im Tourenplaner von "+stoName(v.to)+". Dort einplanen und „Touren anlegen“, dann steht er als Tour im Wochenplan. "+stoName(v.from)+" bekommt eine Meldung.":"Übernommen – "+stoName(v.from)+" bekommt eine Meldung."):status==="abgelehnt"?"Abgelehnt – "+stoName(v.from)+" bekommt eine Meldung.":"Vorschlag zurückgezogen.");refresh();
 }
 function renderVS(){
   const el=document.getElementById("v-vorschlaege");if(!el)return;
@@ -2059,7 +2064,10 @@ function vehTerms(f,isNew){
   };
 }
 function termsOn(di){return LKW.filter(l=>fW==="all"||l.sto===fW).flatMap(l=>(l.termine||[]).filter(x=>!x.done&&x.datum===di).map(x=>'<button class="tterm" data-vehopen="'+esc(l.id)+'" title="'+esc(x.notiz||"")+'">🔧 '+esc(x.art)+' · '+esc(l.bez||l.name)+'</button>')).join("")}
-document.getElementById("weeks").addEventListener("click",e=>{const b=e.target.closest("[data-vehopen]");if(b)openVeh(b.dataset.vehopen)});
+document.getElementById("weeks").addEventListener("click",e=>{const b=e.target.closest("[data-vehopen]");if(b)return openVeh(b.dataset.vehopen);
+  const op=e.target.closest("[data-oplan]");if(op){const [di,st]=op.dataset.oplan.split("|");
+    if(st===myS()){location.hash="tourenplaner";setTimeout(()=>{const pd=document.getElementById("pDate");if(pd){pd.value=di;SEL.clear();renderPlan()}},60);toast("Tourenplaner "+stoName(st)+" · Liefertag "+deD(di)+" – Aufträge jetzt einplanen.")}
+    else{AF.view="auftraege";AF.st=new Set(["Noch nicht disponiert","In Prüfung","Neu"]);AF.datum="tag";AF.tag=di;AF.sto=st;AF.mode="zust";AF.q="";location.hash="auftraege"}}});
 
 /* Navigation */
 let cur="uebersicht";
