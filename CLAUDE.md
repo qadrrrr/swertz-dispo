@@ -66,6 +66,8 @@ Plan:
 - Tournummern: gemeinsamer Zähler `zaehler` (Trigger auf `touren`), im Programm `SW_CLOUD.maxTour()` – verhindert doppelte Nummern zwischen Standorten.
 - Fahrer: eigene Tabelle `fahrer` (Heimat-Standort `sto`; alle Angemeldeten dürfen lesen, ändern nur Heimat-Standort/Zentrale). LKW speichert `fahrerId` (+ Name/Telefon als Kopie). Fahrer jedes Standorts kann jedem LKW zugeteilt werden. Touren halten den Fahrer fest (`fahrer`), vergangene Touren zeigen den damaligen Fahrer.
 - Scan: erkennt Lieferscheine, Kommissionierscheine und Aufträge; PDFs bis 60 Seiten in Paketen; gleiche Auftragsnummer = ein Auftrag.
+- Notizen an Aufträgen/Belegen: `o.notizen` [{at,by,art:"storno"|"notiz",txt}], nur anhängen, nie löschen; zusätzlich im Verlauf. Beim Stornieren (Auftragsfenster, Planer „entfernen“, Tour löschen) optionaler Grund.
+- Neue-Version-Hinweis: prüft alle 5 Min. index.html + swertz-cloud.js und bietet „Jetzt neu laden“ an.
 - Offen: Lieferscheine (Klärung durch Qadr), Export der Altdaten aus dem Claude-Artefakt.
 
 ## Arbeitsweise
