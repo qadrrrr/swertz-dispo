@@ -72,6 +72,7 @@ Plan:
 - Fuhrpark: alle Angemeldeten sehen alle LKW (RLS `fahrzeuge` lesen = true; ändern nur eigener Standort/Zentrale). Im Programm `LKW_ALL` (Fuhrpark-Anzeige) und `LKW` (nur erlaubte – Planung, Heute, Wochenplan). Fremde LKW öffnen nur zum Ansehen.
 - Tourenplaner: „Anderem Standort vorschlagen“ für ausgewählte Belege und bei Überlast für die übrigen Aufträge.
 - Fahrerwechsel am Tag (Schritt 3): je LKW+Liefertag in localStorage `sw_wechsel`; jeder Fahrer hat eigene Max. Arbeitszeit, Einsatzende = letzter Wechsel + Max. Arbeitszeit. Touren speichern `fahrerFix` (z. B. „A → B (Wechsel 10:00)“).
+- Tourenplaner-Karte: Route wird automatisch (1,5 s nach Änderung) über TomTom berechnet (`planAutoRoute` → `liveRoute`); Edge Function `tomtom` liefert mit `geometrie:true` den Straßenverlauf je Abschnitt (`leg[].points`), Karte zeichnet ihn (`TTS.live.geom`). Ohne neue Funktion: gerade Linien, km trotzdem von TomTom.
 - Offen: Lieferscheine (Klärung durch Qadr), Export der Altdaten aus dem Claude-Artefakt.
 
 ## Arbeitsweise

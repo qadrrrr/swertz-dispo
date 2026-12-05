@@ -844,6 +844,13 @@ function initPlanMap(){
       new maplibregl.Marker({element:el,anchor:"left",offset:[-9,0]}).setLngLat([x.c[1],x.c[0]]).addTo(map)});
     PM.sig="";if(PM.letztes)updatePlanMap(PM.letztes)});
 }
+/* Route automatisch über echte Straßen berechnen, sobald sich die Planung ändert (kurz warten, damit nicht bei jedem Tastendruck) */
+let autoT=null,autoKey="";
+function planAutoRoute(r){
+  if(!TTS.mcp||!r||!r.U||!r.U.length||cur!=="tourenplaner"||TTS.state==="busy"||liveValid(r))return;
+  const k=planKey(r);if(k===autoKey)return;
+  clearTimeout(autoT);autoT=setTimeout(()=>{const r2=plan.res;if(!r2||!r2.U.length||liveValid(r2)||TTS.state==="busy")return;const k2=planKey(r2);if(k2!==k)return;autoKey=k2;liveRoute()},1500);
+}
 function updatePlanMap(r){
   PM.letztes=r;if(PM.kaputt)return;
   if(!PM.map){if(cur==="tourenplaner"&&window.maplibregl)initPlanMap();return}
@@ -851,14 +858,20 @@ function updatePlanMap(r){
   const home=sto(plan.start).c,F=[],ll=c=>[c[1],c[0]];
   PM.teile.forEach(m=>m.remove());PM.teile=[];
   let pos=home;const pkt=[home];
+  /* Straßenverlauf von TomTom (falls berechnet), sonst gerade Linie. Abschnitt i = Punkt i → i+1 in routePts() */
+  const LV=r&&liveValid(r)&&TTS.live.geom?TTS.live:null;let seg=0;
+  const strecke=(a,b)=>{const i=seg++;if(LV){const m0=LV.map[i],m1=LV.map[i+1];if(m0===m1)return[ll(a)];const g=LV.geom[m1-1];if(g)return g}return[ll(a),ll(b)]};
+  const kette=cs=>{let out=[];for(let i=0;i<cs.length-1;i++){const s=strecke(cs[i],cs[i+1]);out=out.concat(out.length?s.slice(1):s)}return out.length>1?out:cs.map(ll)};
+  PM.strasse=!!LV;
   (r&&r.U||[]).forEach((u,i)=>{const col=UCOL[i%UCOL.length];
-    F.push({type:"Feature",properties:{art:"leer"},geometry:{type:"LineString",coordinates:[ll(pos),ll(u.L.c)]}});
-    F.push({type:"Feature",properties:{art:"tour",col},geometry:{type:"LineString",coordinates:[u.L.c,...u.ord.map(o=>o.c)].map(ll)}});
+    F.push({type:"Feature",properties:{art:"leer"},geometry:{type:"LineString",coordinates:kette([pos,u.L.c])}});
+    F.push({type:"Feature",properties:{art:"tour",col},geometry:{type:"LineString",coordinates:kette([u.L.c,...u.ord.map(o=>o.c)])}});
     pkt.push(u.L.c);
     u.ord.forEach((o,j)=>{pkt.push(o.c);const el=document.createElement("div");el.className="pm-stopp";el.style.background=col;el.textContent=u.k+"."+(j+1);el.title=(o.kunde||"")+(o.adresse?" · "+o.adresse:"");
       PM.teile.push(new maplibregl.Marker({element:el}).setLngLat(ll(o.c)).addTo(map))});
     pos=u.ord.length?u.ord[u.ord.length-1].c:u.L.c});
-  if(r&&r.U&&r.U.length)F.push({type:"Feature",properties:{art:"leer"},geometry:{type:"LineString",coordinates:[ll(pos),ll(home)]}});
+  if(r&&r.U&&r.U.length)F.push({type:"Feature",properties:{art:"leer"},geometry:{type:"LineString",coordinates:kette([pos,home])}});
+  planAutoRoute(r);
   [...new Set((r&&r.U||[]).map(u=>u.L.id))].map(lade).filter(x=>!x.id.startsWith("sto:")).forEach(L=>{const el=document.createElement("div");el.className="pm-werk";el.innerHTML='<b></b><span>'+esc(L.name)+'</span>';
     PM.teile.push(new maplibregl.Marker({element:el,anchor:"left",offset:[-9,0]}).setLngLat(ll(L.c)).addTo(map))});
   try{map.getSource("pm-linien").setData({type:"FeatureCollection",features:F})}catch(e){}
@@ -1328,7 +1341,7 @@ function renderPlan(){try{renderWechsel()}catch(e){}{const z=document.getElement
   const usedL=[...new Set(r.U.map(u=>u.L.id))].map(lade).filter(x=>!x.id.startsWith("sto:"));
   usedL.forEach(L=>{const [x,y]=P(L.c);s+='<path d="M'+x+' '+(y-18*f)+' L'+(x+16*f)+' '+(y+12*f)+' L'+(x-16*f)+' '+(y+12*f)+'Z" fill="var(--ink)" stroke="var(--bg)" stroke-width="'+3*f+'"/><text x="'+x+'" y="'+(y+34*f)+'" text-anchor="middle" font-size="'+18*f+'" font-weight="600" fill="var(--ink)" paint-order="stroke" stroke="var(--land)" stroke-width="'+6*f+'">'+esc(L.name)+'</text>'});
   sv.innerHTML=s+stoMarks(f)+marks;try{updatePlanMap(r)}catch(e){}
-  document.getElementById("planLegend").innerHTML=r.U.map((u,i)=>'<span><span class="dot" style="background:'+UCOL[i%UCOL.length]+'"></span>Tour '+u.k+' · '+fmt(u.w,1)+'/'+u.cap+' t</span>').join("")+'<span>▲ Werk · - - Leerfahrt</span>';
+  document.getElementById("planLegend").innerHTML=r.U.map((u,i)=>'<span><span class="dot" style="background:'+UCOL[i%UCOL.length]+'"></span>Tour '+u.k+' · '+fmt(u.w,1)+'/'+u.cap+' t</span>').join("")+'<span>▲ Werk · - - Leerfahrt</span>'+(TTS.mcp?'<span>'+(liveValid(r)&&TTS.live.geom&&TTS.live.geom.some(Boolean)?'🛣 Strecke über echte Straßen (TomTom)':TTS.state==="busy"?'Strecke wird über echte Straßen berechnet …':TTS.state==="err"?'Strecke als Luftlinie (TomTom gerade nicht erreichbar)':'Strecke als Luftlinie – echte Straßen werden gleich berechnet')+'</span>':'');
   let h='<thead><tr><th>Zeit</th><th>Was</th><th class="r">km</th></tr></thead><tbody><tr><td class="r" style="text-align:left">'+hhmm(r.t0)+'</td><td>Abfahrt Standort '+sto(plan.start).name+', '+esc(sto(plan.start).adr)+'</td><td></td></tr>';
   r.U.forEach((u,i)=>{h+='<tr><td colspan="3" style="border-left:6px solid '+UCOL[i%UCOL.length]+';font-weight:700;background:var(--pan2)">Tour '+u.k+(u.manual?' (manuell)':'')+' · '+u.ord.length+' Stopps · '+fmt(u.w,1)+' t von '+u.cap+' t <span style="float:right">'+gbtn(gmaps([ladePt(u.L),...u.ord.map(o=>o.adresse||o.c)]),'In Google Maps')+'</span></td></tr>'+u.ev.map(e=>'<tr><td class="r" style="text-align:left">'+hhmm(e.t)+'</td><td>'+esc(e.txt)+(e.o?bsVm(e.o):"")+(e.o&&e.o.zeit?' <span class="note">('+esc(e.o.zeit)+')</span>':'')+(e.late?' <b style="color:var(--red)">zu spät</b>':'')+(e.wait>4?' <span class="note">· wartet '+Math.round(e.wait)+' Min.</span>':'')+(e.o?' <span class="note" style="display:inline">· '+palOf(e.o)+' Pal., '+Math.round(e.ab)+' Min. Abladen</span>':'')+'</td><td class="r">'+fmt(e.km,1)+'</td></tr>').join("")});
   h+='<tr><td class="r" style="text-align:left">'+hhmm(r.back.t)+'</td><td>Rückfahrt Standort '+sto(plan.start).name+' · Feierabend</td><td class="r">'+fmt(r.back.km,1)+'</td></tr></tbody>';
@@ -1606,13 +1619,13 @@ async function liveRoute(){
     TTS.err="";if(need.length)renderPlan();
     const r=plan.res,pts=routePts(r),locs=[],map=[];
     pts.forEach(p=>{const q=[+p[1].toFixed(6),+p[0].toFixed(6)],prev=locs[locs.length-1];if(prev&&prev[0]===q[0]&&prev[1]===q[1]){map.push(locs.length-1);return}locs.push(q);map.push(locs.length-1)});
-    const l=lkwOf(plan.lkw),input={locations:locs,traffic:"live",vehicleWeight:Math.round((+l.zgg||26)*1000),vehicleMaxSpeed:80,sectionType:["traffic","importantRoadStretch"]};
+    const l=lkwOf(plan.lkw),input={locations:locs,traffic:"live",vehicleWeight:Math.round((+l.zgg||26)*1000),vehicleMaxSpeed:80,sectionType:["traffic","importantRoadStretch"],geometrie:true};
     const dep=new Date(document.getElementById("pDate").value+"T"+(document.getElementById("kStartT").value||"07:00")+":00");
     const future=dep.getTime()>Date.now()+15*60000;if(future)input.departAt=dep.toISOString();
     let p;try{p=await ttCall("tomtom-routing",input)}catch(e){if(e&&e.retryable){await new Promise(z=>setTimeout(z,1500+Math.random()*1500));p=await ttCall("tomtom-routing",input)}else throw e}
     const f=p&&p.features&&p.features[0];if(!f)throw{code:"tool_error"};const sec=f.properties.sections||{};
     const roads=[...new Set((sec.importantRoadStretch||[]).flatMap(x=>x.roadNumbers||[]).filter(x=>/^[AB]\d/.test(x)))];
-    TTS.live={key:planKey(r),legs:(sec.leg||[]).map(x=>x.summary),map,traffic:sec.traffic||[],roads,at:Date.now(),future,dep};
+    TTS.live={key:planKey(r),legs:(sec.leg||[]).map(x=>x.summary),geom:(sec.leg||[]).map(x=>Array.isArray(x.points)&&x.points.length>1?x.points:null),map,traffic:sec.traffic||[],roads,at:Date.now(),future,dep};
     TTS.state="ok";
   }catch(e){TTS.state="err";TTS.err=ttErr(e)}
   renderPlan();

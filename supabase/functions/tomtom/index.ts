@@ -95,6 +95,18 @@ const VERKEHR: Record<string, string> = {
   OTHER: "other",
 };
 
+// Straßenverlauf ausdünnen (höchstens ca. 300 Punkte je Abschnitt), Format [lon, lat]
+function verlauf(punkte: any): [number, number][] {
+  const p: [number, number][] = (Array.isArray(punkte) ? punkte : [])
+    .filter((x: any) => zahl(x?.latitude) && zahl(x?.longitude))
+    .map((x: any) => [+x.longitude.toFixed(5), +x.latitude.toFixed(5)]);
+  if (p.length <= 300) return p;
+  const schritt = Math.ceil(p.length / 300), aus: [number, number][] = [];
+  for (let i = 0; i < p.length; i += schritt) aus.push(p[i]);
+  aus.push(p[p.length - 1]);
+  return aus;
+}
+
 async function routing(input: any) {
   const locs: unknown[] = Array.isArray(input?.locations) ? input.locations : [];
   const punkte = locs
@@ -107,7 +119,8 @@ async function routing(input: any) {
     traffic: input?.traffic === "none" ? "false" : "true",
     travelMode: "truck",
     vehicleCommercial: "true",
-    routeRepresentation: "summaryOnly",
+    // Mit geometrie=true liefert TomTom den Straßenverlauf (für die Karte im Tourenplaner)
+    routeRepresentation: input?.geometrie === true ? "polyline" : "summaryOnly",
     language: "de-DE",
   });
   if (zahl(input?.vehicleWeight)) p.set("vehicleWeight", String(Math.round(input.vehicleWeight)));
@@ -129,7 +142,10 @@ async function routing(input: any) {
       properties: {
         summary: route.summary ?? {},
         sections: {
-          leg: (route.legs ?? []).map((l: any) => ({ summary: l.summary ?? {} })),
+          leg: (route.legs ?? []).map((l: any) => ({
+            summary: l.summary ?? {},
+            ...(input?.geometrie === true ? { points: verlauf(l.points) } : {}),
+          })),
           traffic: abschnitte
             .filter((s) => s.sectionType === "TRAFFIC")
             .map((s) => ({

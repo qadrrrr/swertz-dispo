@@ -94,6 +94,11 @@ Beide Funktionen laufen bei Supabase. Die Schlüssel bleiben dort und erscheinen
 3. Wiederholen Sie das mit dem **Namen** `tomtom` und dem Inhalt von [`supabase/functions/tomtom/index.ts`](../supabase/functions/tomtom/index.ts).
 4. Bei beiden Funktionen muss unter **„Details“** die Einstellung **„Enforce JWT Verification“** (bzw. „Verify JWT“) **eingeschaltet** sein. Das ist die Grundeinstellung. Sie bewirkt, dass nur angemeldete Nutzer die Funktionen verwenden können.
 
+**d) Funktion später aktualisieren** (wenn eine neue Fassung von `scan` oder `tomtom` kommt)
+1. **„Edge Functions“** → die Funktion (z. B. `tomtom`) anklicken → Reiter **„Code“**.
+2. Den ganzen Text markieren (Strg + A) und durch den aktuellen Inhalt der Datei ersetzen (z. B. [`supabase/functions/tomtom/index.ts`](../supabase/functions/tomtom/index.ts) → auf GitHub **„Copy raw file“**).
+3. Auf **„Deploy updates“** bzw. **„Deploy“** klicken. Der Schlüssel (Secret) bleibt erhalten.
+
 ## Schritt 6 – Programm mit Supabase verbinden
 
 1. Kopieren Sie in Supabase unter **„Project Settings“** → **„API“** (bzw. **„Data API“** / **„API Keys“**) zwei Angaben:
