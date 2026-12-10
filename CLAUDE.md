@@ -73,6 +73,7 @@ Plan:
 - Tourenplaner: „Anderem Standort vorschlagen“ für ausgewählte Belege und bei Überlast für die übrigen Aufträge.
 - Fahrerwechsel am Tag (Schritt 3): je LKW+Liefertag in localStorage `sw_wechsel`; jeder Fahrer hat eigene Max. Arbeitszeit, Einsatzende = letzter Wechsel + Max. Arbeitszeit. Touren speichern `fahrerFix` (z. B. „A → B (Wechsel 10:00)“).
 - Tourenplaner-Karte: Route wird automatisch (1,5 s nach Änderung) über TomTom berechnet (`planAutoRoute` → `liveRoute`); Edge Function `tomtom` liefert mit `geometrie:true` den Straßenverlauf je Abschnitt (`leg[].points`), Karte zeichnet ihn (`TTS.live.geom`). Ohne neue Funktion: gerade Linien, km trotzdem von TomTom.
+- Handy-Scan: Link `#scan` öffnet den Tourenplaner bei Schritt 1. Auf Touch-Geräten Knopf „📷 Mit Kamera fotografieren“ (`capture=environment`), Fotos werden gesammelt (`FOTOS`) und gemeinsam ausgelesen (`scanFotos`, je 4 Fotos pro Anfrage, mehrseitige Belege möglich). Am PC Knopf „📱 Mit dem Handy scannen“ mit QR-Code. Übernahme gemeinsam über `belegeUebernehmen`.
 - Offen: Lieferscheine (Klärung durch Qadr), Export der Altdaten aus dem Claude-Artefakt.
 
 ## Arbeitsweise
