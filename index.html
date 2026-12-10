@@ -163,6 +163,13 @@ tbody tr:hover td{background:color-mix(in srgb,var(--pan2) 70%,transparent)}
 .doc{background:var(--pan2);border:1px solid var(--rule);padding:8px;font-size:14px;word-break:break-word;border-radius:12px}
 .doc img{width:100%;height:90px;object-fit:cover;display:block;margin-bottom:6px;border-radius:8px}
 .doc .ph{height:90px;display:grid;place-items:center;background:var(--pan);font-weight:700;margin-bottom:6px;border-radius:8px}
+.fototray{margin-top:14px;padding:16px;border:1px solid var(--rule);border-radius:var(--r);background:var(--card)}
+.fototray .thumbs{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0 14px}
+.fototray .thumb{position:relative;width:96px;height:128px;border-radius:12px;overflow:hidden;border:1px solid var(--rule);background:var(--pan)}
+.fototray .thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.fototray .thumb b{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;border-radius:8px;padding:1px 7px}
+.fototray .thumb button{position:absolute;right:4px;top:4px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:18px;line-height:1}
+@media(pointer:coarse){#v-tourenplaner .drop .btn.big{width:100%;min-height:64px;font-size:20px}}
 .drop{border:2px dashed light-dark(#C9D7EE,#33445e);padding:30px 20px;text-align:center;border-radius:var(--r);background:var(--blue-soft)}
 .drop p{font-size:17px}
 .scanrow{margin:10px 0 0;font-size:15px;padding:12px 14px;background:var(--pan2);border:1px solid var(--rule);border-radius:var(--r2)}
@@ -382,9 +389,14 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
   <div class="step" id="step1"><div class="stephead"><span class="num">1</span><div><h3>Belege hochladen</h3><p>Lieferscheine, Kommissionierscheine oder Aufträge – als Foto oder PDF, auch viele in einer Datei. Claude liest Kunde, Adresse, Ware und Liefertermin aus und verteilt alles auf die Touren.</p></div></div>
     <div class="drop" id="scanDrop">
       <p style="margin:0 0 12px">Lieferscheine, Kommissionierscheine oder Aufträge hierher ziehen oder</p>
-      <label class="btn big" style="cursor:pointer">Dateien auswählen<input type="file" id="scanFile" multiple accept="image/*,application/pdf" style="display:none"></label>
+      <div class="row" style="justify-content:center;flex-wrap:wrap;gap:12px">
+        <label class="btn big" id="camBtn" style="cursor:pointer;display:none">📷 Mit Kamera fotografieren<input type="file" id="camFile" accept="image/*" capture="environment" style="display:none"></label>
+        <label class="btn big" id="fileBtn" style="cursor:pointer">Dateien auswählen<input type="file" id="scanFile" multiple accept="image/*,application/pdf" style="display:none"></label>
+        <button class="btn big ghost" id="handyBtn" type="button">📱 Mit dem Handy scannen</button>
+      </div>
       <p class="note" id="aiState" style="margin:12px 0 0"></p>
     </div>
+    <div id="fotoTray" class="fototray" hidden></div>
     <div id="scanLog"></div>
     <details style="margin-top:16px"><summary class="btn ghost sm" style="display:inline-flex">Auftrag ohne Lieferschein von Hand anlegen</summary>
     <div class="row" style="flex-wrap:wrap;margin-top:6px;align-items:end">
@@ -1181,16 +1193,72 @@ async function scanFiles(files,isTest){
         catch(e){fehl++;letzt=e;if(e.code==="rate_limited"||e.code==="not_granted")break}}
       const ls=belegeZusammen(roh).filter(x=>x.kunde||x.ort||x.strasse);
       if(!ls.length)throw letzt||new Error("Kein Beleg erkannt (Lieferschein, Kommissionierschein oder Auftrag)");
-      const doc=await storeFile(f);const neu=[];
-      for(const x of ls){const o=mkOrder({nr:x.nr||x.auftragsnr||"",auftragNr:x.auftragsnr&&x.auftragsnr!==x.nr?String(x.auftragsnr):"",belegArt:belegArt(x.art),docSeite:f.type==="application/pdf"&&+x.seite>0?+x.seite:0,kunde:x.kunde||"",typ:x.typ,bsName:x.baustelle||"",lieferdatum:/^\d{4}-\d{2}-\d{2}$/.test(x.lieferdatum||"")?x.lieferdatum:parseLD(x.hinweise),positionen:(x.positionen||[]).map(p=>({menge:+p.menge||0,einheit:p.einheit||"",artikel:p.artikel||""})),fz:{kran:!!x.kran||/kran/i.test(x.hinweise||""),stapler:!!x.stapler,info:""},adresse:[[x.strasse,x.hausnummer].filter(Boolean).join(" "),[x.plz,x.ort].filter(Boolean).join(" ")].filter(Boolean).join(", "),ort:x.ort||"",ware:shortWare(x.positionen||[],x.ware_kurz),wareLang:(x.positionen||[]).map(p=>[p.menge,p.einheit,p.artikel].filter(Boolean).join(" ")).join("\n"),gew:+x.gewicht_t||0,pal:Math.max(1,parseInt(x.paletten)||palGuess(x.positionen)),geschaetzt:!!x.gewicht_geschaetzt,zeit:x.zeitfenster||"",hinweis:[x.hinweise,x.telefon&&("Tel. "+x.telefon)].filter(Boolean).join(" · "),lat:x.lat,lon:x.lon,doc,src:"Scan"+(belegArt(x.art)&&belegArt(x.art)!=="Lieferschein"?" ("+belegArt(x.art)+")":"")});neu.push(await intake(o))}
-      {const np=neu.filter(o=>o.status==="In Prüfung").length,arten={};neu.forEach(o=>{const a=o.belegArt||"Lieferschein";arten[a]=(arten[a]||0)+1});
-        const PL={Lieferschein:"Lieferscheine",Kommissionierschein:"Kommissionierscheine",Auftrag:"Aufträge"};
-        row.innerHTML='<b>'+esc(f.name)+'</b> · ✓ '+Object.entries(arten).map(([a,n])=>n+" "+(n===1?a:PL[a]||a)).join(", ")+' übernommen und im Planer verteilt'+(np?' – <b>'+np+' zur Prüfung</b> (Tab „Aufträge“)':'')+(fehl?' · <span style="color:var(--red)">'+fehl+' Teil'+(fehl===1?'':'e')+' nicht lesbar</span>':'')+hinweisSeiten;}
-      renderPlan();
+      const doc=await storeFile(f);
+      await belegeUebernehmen(ls,()=>doc,f.type==="application/pdf",row,f.name,fehl,hinweisSeiten);
     }catch(e){row.innerHTML='<b>'+esc(f.name)+'</b> · <span style="color:var(--red)">'+esc(e.code==="rate_limited"?"Zu viele Anfragen, bitte kurz warten":e.code==="not_granted"?"Texterkennung nicht freigegeben":e.message||"Fehler beim Lesen")+'</span>'}
   }
 }
+/* Erkannte Belege als Aufträge anlegen (gemeinsam für Dateien und Handy-Fotos). docFor(x) liefert die Datei zum Beleg. */
+async function belegeUebernehmen(ls,docFor,istPdf,row,name,fehl,hinweisSeiten){
+      const neu=[];
+      for(const x of ls){const doc=docFor(x);const o=mkOrder({nr:x.nr||x.auftragsnr||"",auftragNr:x.auftragsnr&&x.auftragsnr!==x.nr?String(x.auftragsnr):"",belegArt:belegArt(x.art),docSeite:istPdf&&+x.seite>0?+x.seite:0,kunde:x.kunde||"",typ:x.typ,bsName:x.baustelle||"",lieferdatum:/^\d{4}-\d{2}-\d{2}$/.test(x.lieferdatum||"")?x.lieferdatum:parseLD(x.hinweise),positionen:(x.positionen||[]).map(p=>({menge:+p.menge||0,einheit:p.einheit||"",artikel:p.artikel||""})),fz:{kran:!!x.kran||/kran/i.test(x.hinweise||""),stapler:!!x.stapler,info:""},adresse:[[x.strasse,x.hausnummer].filter(Boolean).join(" "),[x.plz,x.ort].filter(Boolean).join(" ")].filter(Boolean).join(", "),ort:x.ort||"",ware:shortWare(x.positionen||[],x.ware_kurz),wareLang:(x.positionen||[]).map(p=>[p.menge,p.einheit,p.artikel].filter(Boolean).join(" ")).join("\n"),gew:+x.gewicht_t||0,pal:Math.max(1,parseInt(x.paletten)||palGuess(x.positionen)),geschaetzt:!!x.gewicht_geschaetzt,zeit:x.zeitfenster||"",hinweis:[x.hinweise,x.telefon&&("Tel. "+x.telefon)].filter(Boolean).join(" · "),lat:x.lat,lon:x.lon,doc,src:"Scan"+(belegArt(x.art)&&belegArt(x.art)!=="Lieferschein"?" ("+belegArt(x.art)+")":"")});neu.push(await intake(o))}
+      {const np=neu.filter(o=>o.status==="In Prüfung").length,arten={};neu.forEach(o=>{const a=o.belegArt||"Lieferschein";arten[a]=(arten[a]||0)+1});
+        const PL={Lieferschein:"Lieferscheine",Kommissionierschein:"Kommissionierscheine",Auftrag:"Aufträge"};
+        row.innerHTML='<b>'+esc(name)+'</b> · ✓ '+Object.entries(arten).map(([a,n])=>n+" "+(n===1?a:PL[a]||a)).join(", ")+' übernommen und im Planer verteilt'+(np?' – <b>'+np+' zur Prüfung</b> (Tab „Aufträge“)':'')+(fehl?' · <span style="color:var(--red)">'+fehl+' Teil'+(fehl===1?'':'e')+' nicht lesbar</span>':'')+(hinweisSeiten||"");}
+      renderPlan();
+}
+/* ===== Mit dem Handy fotografieren: Fotos sammeln (auch mehrere Seiten eines Belegs), dann gemeinsam auslesen ===== */
+const FOTOS=[];
+function fotoTray(){const t=document.getElementById("fotoTray");if(!t)return;
+  if(!FOTOS.length){t.hidden=true;t.innerHTML="";return}
+  t.hidden=false;
+  t.innerHTML='<b>'+FOTOS.length+(FOTOS.length===1?" Foto":" Fotos")+' bereit</b><p class="note" style="margin:4px 0 0">Mehrseitige Belege: einfach alle Seiten nacheinander fotografieren. Mehrere Belege gehen auch – das Programm trennt sie.</p>'+
+   '<div class="thumbs">'+FOTOS.map((f,i)=>'<div class="thumb"><img src="'+f.url+'" alt="Foto '+(i+1)+'"><b>'+(i+1)+'</b><button type="button" data-fdel="'+i+'" aria-label="Foto '+(i+1)+' entfernen">×</button></div>').join("")+'</div>'+
+   '<div class="row" style="flex-wrap:wrap;gap:10px"><label class="btn ghost" style="cursor:pointer;flex:1 1 220px;min-height:56px">📷 Weiteres Foto<input type="file" accept="image/*" capture="environment" data-fmore="1" style="display:none"></label><button class="btn" id="fotoGo" type="button" style="flex:1 1 220px;min-height:56px">✓ Jetzt auslesen ('+FOTOS.length+')</button></div>'}
+function fotoDazu(files){for(const f of files){if(f&&f.type&&f.type.startsWith("image/"))FOTOS.push({file:f,url:URL.createObjectURL(f)})}fotoTray();
+  const t=document.getElementById("fotoTray");if(t)t.scrollIntoView({behavior:"smooth",block:"nearest"})}
+async function scanFotos(){
+  if(!FOTOS.length)return;if(!sample){toast("Texterkennung nicht verfügbar – Aufträge bitte manuell eintragen.");return}
+  const liste=FOTOS.splice(0,FOTOS.length);fotoTray();
+  const name=liste.length===1?"Handy-Foto":liste.length+" Handy-Fotos";
+  const log=document.getElementById("scanLog");const row=document.createElement("p");row.className="scanrow";row.innerHTML='<b>'+esc(name)+'</b> · wird gelesen …';log.prepend(row);
+  try{
+    const bilder=[];for(const f of liste)bilder.push(await toJpeg(f.file));
+    /* je Anfrage höchstens 4 Fotos; Nummern zählen über alle Fotos */
+    const pakete=[];for(let i=0;i<bilder.length;i+=4)pakete.push({von:i+1,bis:Math.min(i+4,bilder.length),images:bilder.slice(i,i+4)});
+    let roh=[],fehl=0,letzt=null;
+    for(let k=0;k<pakete.length;k++){const q=pakete[k];
+      if(pakete.length>1)row.innerHTML='<b>'+esc(name)+'</b> · wird gelesen … Foto '+q.von+'–'+q.bis;
+      const prompt=PROMPT+"\n\nEs folgen Handy-Fotos "+q.von+(q.bis>q.von?" bis "+q.bis:"")+" (in dieser Reihenfolge). Ein Beleg kann über mehrere Fotos gehen (mehrere Seiten) – dann EIN Eintrag. seite = Nummer des Fotos, auf dem der Beleg beginnt (gezählt ab "+q.von+").";
+      try{const res=await ask(prompt,{images:q.images,modelTier:"default"});roh.push(...(res.lieferscheine||res.belege||[res]).filter(x=>x&&(x.kunde||x.ort||x.strasse||x.nr||x.auftragsnr)))}
+      catch(e){fehl++;letzt=e;if(e.code==="rate_limited"||e.code==="not_granted")break}}
+    const ls=belegeZusammen(roh).filter(x=>x.kunde||x.ort||x.strasse);
+    if(!ls.length)throw letzt||new Error("Kein Beleg erkannt – bitte das Foto gerade und gut beleuchtet aufnehmen.");
+    row.innerHTML='<b>'+esc(name)+'</b> · wird gespeichert …';
+    const docs=[];for(const f of liste)docs.push(await storeFile(f.file));
+    liste.forEach(f=>{try{URL.revokeObjectURL(f.url)}catch(e){}});
+    await belegeUebernehmen(ls,x=>docs[Math.min(docs.length,Math.max(1,parseInt(x.seite)||1))-1],false,row,name,fehl,"");
+  }catch(e){row.innerHTML='<b>'+esc(name)+'</b> · <span style="color:var(--red)">'+esc(e.code==="rate_limited"?"Zu viele Anfragen, bitte kurz warten":e.code==="not_granted"?"Texterkennung nicht freigegeben":e.message||"Fehler beim Lesen")+'</span>'}
+}
+/* Am PC: QR-Code, damit man mit dem Handy direkt im Tourenplaner fotografieren kann */
+async function handyDialog(){
+  const url=location.origin+location.pathname+"#scan";let qr="";
+  try{const Q=await qrLaden();if(Q){const q=Q(0,"M");q.addData(url);q.make();qr=q.createSvgTag({cellSize:6,margin:2,scalable:true})}}catch(e){}
+  if(onClose){const f=onClose;onClose=null;f()}md.oninput=md.onchange=null;
+  md.innerHTML='<div class="mhead"><div><p class="note" style="margin:0">Tourenplaner</p><h2>Mit dem Handy scannen</h2></div><button class="btn ghost sm" id="mClose" style="flex:none">Schließen ✕</button></div>'+
+   '<div class="row" style="flex-wrap:wrap;gap:28px;align-items:center;margin-top:12px"><div style="width:240px;height:240px;background:#fff;border-radius:16px;padding:10px;box-sizing:border-box;flex:none">'+(qr||'<p class="note">QR-Code konnte nicht geladen werden.</p>')+'</div>'+
+   '<ol style="flex:1 1 280px;font-size:18px;line-height:1.6;margin:0;padding-left:22px"><li>Mit der <b>Handy-Kamera</b> auf den QR-Code richten und den Link öffnen.</li><li>Einmal mit Ihrer E-Mail und Ihrem Passwort <b>anmelden</b> („Angemeldet bleiben“ an lassen).</li><li><b>„📷 Mit Kamera fotografieren“</b> tippen, Belege fotografieren, <b>„Jetzt auslesen“</b>.</li><li>Die Belege erscheinen <b>automatisch hier</b> im Tourenplaner.</li></ol></div>'+
+   '<p class="note" style="margin-top:16px">Oder diese Adresse am Handy öffnen: <b>'+esc(url)+'</b></p>';
+  ov.classList.add("show");document.getElementById("mClose").onclick=close;
+}
 document.getElementById("scanFile").onchange=e=>{scanFiles([...e.target.files]);e.target.value=""};
+document.getElementById("camFile").onchange=e=>{fotoDazu([...e.target.files]);e.target.value=""};
+document.getElementById("handyBtn").onclick=handyDialog;
+document.getElementById("fotoTray").addEventListener("change",e=>{if(e.target.dataset.fmore){fotoDazu([...e.target.files]);e.target.value=""}});
+document.getElementById("fotoTray").addEventListener("click",e=>{const d=e.target.closest("[data-fdel]");if(d){const f=FOTOS.splice(+d.dataset.fdel,1)[0];try{URL.revokeObjectURL(f.url)}catch(er){}fotoTray();return}if(e.target.id==="fotoGo")scanFotos()});
+/* Handy/Tablet: Kamera-Knopf zeigen, Handy-Knopf (QR) nur am PC */
+{const touch=window.matchMedia&&matchMedia("(pointer:coarse)").matches;document.getElementById("camBtn").style.display=touch?"":"none";document.getElementById("handyBtn").style.display=touch?"none":"";
+ if(touch){const fb=document.getElementById("fileBtn");fb.firstChild.textContent="Fotos oder PDFs auswählen"}}
 const sd=document.getElementById("scanDrop");sd.ondragover=e=>{e.preventDefault();sd.style.borderColor="var(--sl)"};sd.ondragleave=()=>sd.style.borderColor="";sd.ondrop=e=>{e.preventDefault();sd.style.borderColor="";scanFiles([...e.dataTransfer.files])};
 
 /* Planung */
@@ -2087,7 +2155,7 @@ document.getElementById("weeks").addEventListener("click",e=>{const b=e.target.c
 
 /* Navigation */
 let cur="uebersicht";
-function route(){window.scrollTo(0,0);const h=location.hash.slice(1);cur=["uebersicht","auftraege","wochenplan","tourenplaner","fuhrpark","vorschlaege"].includes(h)?h:"uebersicht";document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+cur));document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===cur));refresh();if(cur==="uebersicht"&&RM.map)setTimeout(()=>{try{RM.map.resize()}catch(e){}},30);if(cur==="tourenplaner"&&PM.map)setTimeout(()=>{try{PM.map.resize()}catch(e){}},30)}
+function route(){window.scrollTo(0,0);let h=location.hash.slice(1);const scanLink=h==="scan";if(scanLink){h="tourenplaner";setTimeout(()=>{const s1=document.getElementById("step1");if(s1)s1.scrollIntoView({block:"start"})},300)}cur=["uebersicht","auftraege","wochenplan","tourenplaner","fuhrpark","vorschlaege"].includes(h)?h:"uebersicht";document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+cur));document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("on",a.dataset.v===cur));refresh();if(cur==="uebersicht"&&RM.map)setTimeout(()=>{try{RM.map.resize()}catch(e){}},30);if(cur==="tourenplaner"&&PM.map)setTimeout(()=>{try{PM.map.resize()}catch(e){}},30)}
 /* Neue Version: Wer die Seite lange offen hat, bekommt Neuerungen sonst erst nach dem Neuladen.
    Alle 5 Minuten (und beim Zurückkehren in den Tab) wird geprüft, ob es eine neuere Fassung gibt. */
 {const DATEIEN=[location.pathname||"/","swertz-cloud.js"];let basis=null,bar=null;
