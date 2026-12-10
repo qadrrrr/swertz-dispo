@@ -169,7 +169,7 @@ tbody tr:hover td{background:color-mix(in srgb,var(--pan2) 70%,transparent)}
 .fototray .thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .fototray .thumb b{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;border-radius:8px;padding:1px 7px}
 .fototray .thumb button{position:absolute;right:4px;top:4px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:18px;line-height:1}
-@media(pointer:coarse){#v-tourenplaner .drop .btn.big{width:100%;min-height:64px;font-size:20px}}
+@media(pointer:coarse){#v-tourenplaner .drop .btn.big{width:100%;min-height:56px;font-size:16px;padding:12px 16px}#v-tourenplaner .drop .dropTxt{display:none}#v-tourenplaner .drop{padding:18px 14px}#v-tourenplaner .drop .row{flex-direction:column;align-items:stretch}#v-tourenplaner .drop .btn.big{box-sizing:border-box;justify-content:center;white-space:nowrap}#v-tourenplaner #aiState{font-size:14px}}
 .drop{border:2px dashed light-dark(#C9D7EE,#33445e);padding:30px 20px;text-align:center;border-radius:var(--r);background:var(--blue-soft)}
 .drop p{font-size:17px}
 .scanrow{margin:10px 0 0;font-size:15px;padding:12px 14px;background:var(--pan2);border:1px solid var(--rule);border-radius:var(--r2)}
@@ -388,9 +388,9 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
 
   <div class="step" id="step1"><div class="stephead"><span class="num">1</span><div><h3>Belege hochladen</h3><p>Lieferscheine, Kommissionierscheine oder Aufträge – als Foto oder PDF, auch viele in einer Datei. Claude liest Kunde, Adresse, Ware und Liefertermin aus und verteilt alles auf die Touren.</p></div></div>
     <div class="drop" id="scanDrop">
-      <p style="margin:0 0 12px">Lieferscheine, Kommissionierscheine oder Aufträge hierher ziehen oder</p>
+      <p class="dropTxt" style="margin:0 0 12px">Lieferscheine, Kommissionierscheine oder Aufträge hierher ziehen oder</p>
       <div class="row" style="justify-content:center;flex-wrap:wrap;gap:12px">
-        <label class="btn big" id="camBtn" style="cursor:pointer;display:none">📷 Mit Kamera fotografieren<input type="file" id="camFile" accept="image/*" capture="environment" style="display:none"></label>
+        <label class="btn big" id="camBtn" style="cursor:pointer;display:none">📷 Foto aufnehmen<input type="file" id="camFile" accept="image/*" capture="environment" style="display:none"></label>
         <label class="btn big" id="fileBtn" style="cursor:pointer">Dateien auswählen<input type="file" id="scanFile" multiple accept="image/*,application/pdf" style="display:none"></label>
         <button class="btn big ghost" id="handyBtn" type="button">📱 Mit dem Handy scannen</button>
       </div>
@@ -1258,7 +1258,7 @@ document.getElementById("fotoTray").addEventListener("change",e=>{if(e.target.da
 document.getElementById("fotoTray").addEventListener("click",e=>{const d=e.target.closest("[data-fdel]");if(d){const f=FOTOS.splice(+d.dataset.fdel,1)[0];try{URL.revokeObjectURL(f.url)}catch(er){}fotoTray();return}if(e.target.id==="fotoGo")scanFotos()});
 /* Handy/Tablet: Kamera-Knopf zeigen, Handy-Knopf (QR) nur am PC */
 {const touch=window.matchMedia&&matchMedia("(pointer:coarse)").matches;document.getElementById("camBtn").style.display=touch?"":"none";document.getElementById("handyBtn").style.display=touch?"none":"";
- if(touch){const fb=document.getElementById("fileBtn");fb.firstChild.textContent="Fotos oder PDFs auswählen"}}
+ if(touch){const fb=document.getElementById("fileBtn");fb.firstChild.textContent="Datei auswählen"}}
 const sd=document.getElementById("scanDrop");sd.ondragover=e=>{e.preventDefault();sd.style.borderColor="var(--sl)"};sd.ondragleave=()=>sd.style.borderColor="";sd.ondrop=e=>{e.preventDefault();sd.style.borderColor="";scanFiles([...e.dataTransfer.files])};
 
 /* Planung */
