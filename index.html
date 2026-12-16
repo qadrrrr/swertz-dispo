@@ -170,6 +170,8 @@ tbody tr:hover td{background:color-mix(in srgb,var(--pan2) 70%,transparent)}
 .fototray .thumb b{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.6);color:#fff;font-size:13px;border-radius:8px;padding:1px 7px}
 .fototray .thumb button{position:absolute;right:4px;top:4px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:18px;line-height:1}
 @media(pointer:coarse){#v-tourenplaner .drop .btn.big{width:100%;min-height:56px;font-size:16px;padding:12px 16px}#v-tourenplaner .drop .dropTxt{display:none}#v-tourenplaner .drop{padding:18px 14px}#v-tourenplaner .drop .row{flex-direction:column;align-items:stretch}#v-tourenplaner .drop .btn.big{box-sizing:border-box;justify-content:center;white-space:nowrap}#v-tourenplaner #aiState{font-size:14px}}
+.ladrow{display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px 12px;background:var(--pan2);border:1px solid var(--rule);border-radius:12px}
+.ladrow .ladk{flex:0 0 120px;font-weight:600}.ladrow select{flex:1;min-width:0}
 .drop{border:2px dashed light-dark(#C9D7EE,#33445e);padding:30px 20px;text-align:center;border-radius:var(--r);background:var(--blue-soft)}
 .drop p{font-size:17px}
 .scanrow{margin:10px 0 0;font-size:15px;padding:12px 14px;background:var(--pan2);border:1px solid var(--rule);border-radius:var(--r2)}
@@ -429,9 +431,9 @@ body.mine .acctbtn{border-color:var(--blue);box-shadow:0 0 0 2px var(--blue-soft
         <div id="wechselBox" style="margin-top:16px"></div>
       </div>
       <div>
-        <label style="margin-top:0">Ladeplan – wo lädt der LKW vor welcher Tour?</label>
+        <label style="margin-top:0">Wo lädt der LKW? (je Tour)</label>
         <div id="rules"></div>
-        <button class="btn ghost sm" id="ruleAdd" style="margin-top:10px">+ Regel hinzufügen</button>
+        <p class="note" style="margin:8px 0 0">Jede Tour kann an einem anderen Haus laden – zum Beispiel Tour 1 und 2 in Moers, Tour 3 in Straelen.</p>
       </div>
     </div>
     <details style="margin-top:18px"><summary class="btn ghost sm" style="display:inline-flex">Zeiten anpassen</summary>
@@ -951,7 +953,7 @@ function kw(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate(
 const ptStr=p=>typeof p==="string"?p:p.map(x=>(+x).toFixed(5)).join(",");
 function gmaps(pts){pts=pts.filter(Boolean).map(ptStr).filter((p,i,arr)=>i===0||p!==arr[i-1]);if(pts.length<2)return"";const o=pts[0],d=pts[pts.length-1],w=pts.slice(1,-1);return"https://www.google.com/maps/dir/?api=1&travelmode=driving&origin="+encodeURIComponent(o)+"&destination="+encodeURIComponent(d)+(w.length?"&waypoints="+encodeURIComponent(w.join("|")):"")}
 const gbtn=(url,txt)=>url?'<a class="btn ghost gm" href="'+esc(url)+'" target="_blank" rel="noopener">'+txt+'</a>':"";
-const ladePt=L=>L.id&&L.id.startsWith("sto:")?sto(L.id.slice(4)).adr:L.c;
+const ladePt=L=>L.id&&L.id.startsWith("sto:")?sto(L.id.slice(4)).adr:(L.adr||L.c);
 /* Tour-Detail mit Lieferscheinen */
 const ov=document.getElementById("ov"),md=document.getElementById("modal");
 function openTour(id){
@@ -984,13 +986,27 @@ ov.onclick=e=>{const st=ovDown;ovDown=null;if(e.target===ov&&st===ov)close()};do
 document.body.addEventListener("click",e=>{const b=e.target.closest("[data-t]");if(b){if(b.tagName==="A")e.preventDefault();if(!md.contains(b)||b.tagName==="A")openTour(b.dataset.t);return}const a=e.target.closest("a[data-ao]");if(a&&md.contains(a)){e.preventDefault();openOrder(a.dataset.ao)}});
 
 /* Tourenplaner: Scan-Import + Tagesplanung mit Ladeplan */
-const WERKE=[];
-const LADE=[...STO.map(s=>({id:"sto:"+s.id,name:"Standort "+s.name,c:s.c})),...WERKE];
+/* Weitere Swertz-Häuser, an denen ein LKW laden kann (Adressen laut swertz-bauzentrum.de bzw. Branchenverzeichnissen).
+   Koordinaten: zunächst Ortsmitte; sobald TomTom erreichbar ist, wird die genaue Adresse einmal verortet und gemerkt. */
+const WERKE=[
+  {id:"w:alpen",name:"Bauzentrum Alpen",adr:"Bönninger Straße 102, 46519 Alpen",c:[51.575,6.512]},
+  {id:"w:hb-kleve",name:"hagebaumarkt Kleve",adr:"Klever Ring 1, 47533 Kleve",c:[51.789,6.138]},
+  {id:"w:hb-viersen",name:"hagebaumarkt Viersen",adr:"Albertstraße 10, 41751 Viersen",c:[51.256,6.392]},
+  {id:"w:hb-rheinberg",name:"hagebaumarkt Rheinberg",adr:"Industriestraße 10, 47495 Rheinberg",c:[51.546,6.600]},
+  {id:"w:hb-xanten",name:"hagebaumarkt Xanten",adr:"Sonsbecker Straße 41, 46509 Xanten",c:[51.662,6.454]},
+  {id:"w:hb-goch",name:"hagebaumarkt Goch",adr:"Am Bössershof 2, 47574 Goch",c:[51.678,6.161]}];
+try{const g=JSON.parse(localStorage.getItem("sw_werke_geo")||"{}");WERKE.forEach(w=>{if(g[w.id]&&g[w.id].adr===w.adr)w.c=g[w.id].c})}catch(e){}
+let werkeVersucht=false;
+async function werkeVerorten(){if(werkeVersucht||!TTS.mcp)return;werkeVersucht=true;let g={};try{g=JSON.parse(localStorage.getItem("sw_werke_geo")||"{}")}catch(e){}let neu=false;
+  for(const w of WERKE){if(g[w.id]&&g[w.id].adr===w.adr)continue;try{const p=await ttCall("tomtom-geocode",{query:w.adr+", Deutschland",countries:["DE"],limit:1});const f=p&&p.features&&p.features[0];if(f){const [lon,lat]=f.geometry.coordinates;if(inReg(lat,lon)){w.c=[lat,lon];g[w.id]={adr:w.adr,c:w.c};neu=true}}}catch(e){if(ttFatal(e))break}}
+  if(neu){try{localStorage.setItem("sw_werke_geo",JSON.stringify(g))}catch(e){}if(cur==="tourenplaner")renderPlan()}}
+const LADE=[...STO.map(s=>({id:"sto:"+s.id,name:"Standort "+s.name,c:s.c,adr:s.adr})),...WERKE];
 const lade=id=>LADE.find(l=>l.id===id)||LADE[0];
 const CAP=[12,25,18];
 const lkwCap=l=>nl(l)||12;
 const UCOL=["#ff3b30","#007aff","#ff9500","#af52de","#34c759","#ff2d55","#5856d6","#a2845e","#00c7be","#ff6482"];
-const plan={start:"moe",lkw:"moe0",rules:[{ab:1,ort:"sto:moe"}],orders:[],res:null};
+/* rules: Ladestandort je Tour – je = {Tournummer: Ort}, std = alle übrigen Touren (Standard: eigener Standort) */
+const plan={start:"moe",lkw:"moe0",rules:{std:"sto:moe",je:{}},orders:[],res:null};
 let oid=Date.now();
 const townOf=a=>{const ks=Object.keys(TOWNS).sort((x,y)=>y.length-x.length),find=str=>{const l=String(str||"").toLowerCase();return ks.find(t=>l.includes(t.toLowerCase()))},parts=String(a||"").split(",");return find(parts[parts.length-1])||find(a)};
 const inReg=(la,lo)=>la>50.5&&la<52.5&&lo>5.5&&lo<8;
@@ -1274,7 +1290,7 @@ function openPath(s,pts){
   return o;
 }
 const ordersOf=st=>plan.orders.filter(o=>(o.sto||"moe")===st&&dateOk(o));
-const ladeFor=(k,rules=plan.rules)=>{let r=rules[0];[...rules].sort((a,b)=>a.ab-b.ab).forEach(x=>{if(x.ab<=k)r=x});return lade(r.ort)};
+const ladeFor=(k,rules=plan.rules)=>{if(!Array.isArray(rules))return lade((rules.je&&rules.je[k])||rules.std);let r=rules[0];[...rules].sort((a,b)=>a.ab-b.ab).forEach(x=>{if(x.ab<=k)r=x});return lade(r.ort)};
 /* Fahrerwechsel am Tag: z. B. bis 9 Uhr fährt der Moers-Fahrer, ab 9 Uhr übernimmt ein Fahrer aus Straelen.
    Jeder Fahrer hat seine eigene Arbeitszeit (Max. Arbeitszeit) – der LKW ist damit länger einsetzbar.
    Gespeichert je LKW und Liefertag (auf diesem Gerät); beim Anlegen der Touren kommt der Fahrer in die Tour. */
@@ -1338,7 +1354,13 @@ function planDay(optimize,ctx){
   return{U,km,leer,back:{km:dB,t:tEnd},liter,diesel,maut,std,lohn,total:diesel+maut+lohn,rest,warn,over,cap,t0,tMax};
 }
 function rulesUI(){
-  document.getElementById("rules").innerHTML=plan.rules.map((r,i)=>'<div style="margin-top:10px;padding:12px;background:var(--pan2);border:1px solid var(--rule);border-radius:12px"><div class="row" style="align-items:center;gap:8px"><span style="flex:none">Ab Tour</span><input type="number" min="1" value="'+r.ab+'" data-ra="'+i+'" style="flex:0 0 80px"><span style="flex:1">laden in:</span>'+(plan.rules.length>1?'<button class="x" data-rx="'+i+'" style="flex:none">Entfernen</button>':'')+'</div><select data-ro="'+i+'" style="margin-top:6px">'+LADE.map(l=>'<option value="'+l.id+'"'+(l.id===r.ort?" selected":"")+'>'+l.name+'</option>').join("")+'</select></div>').join("");
+  try{werkeVerorten()}catch(e){}
+  const R0=plan.rules,n=Math.max(1,plan.res&&plan.res.U?plan.res.U.length:1);
+  const opts=sel=>'<optgroup label="Standorte">'+LADE.filter(l=>l.id.startsWith("sto:")).map(l=>'<option value="'+l.id+'"'+(l.id===sel?" selected":"")+'>'+esc(l.name)+'</option>').join("")+'</optgroup><optgroup label="Weitere Häuser">'+WERKE.map(l=>'<option value="'+l.id+'"'+(l.id===sel?" selected":"")+'>'+esc(l.name)+'</option>').join("")+'</optgroup>';
+  let h='';
+  for(let k=1;k<=n;k++)h+='<div class="ladrow"><span class="ladk">Tour '+k+'</span><select data-lk="'+k+'" aria-label="Ladestandort Tour '+k+'">'+opts(R0.je[k]||R0.std)+'</select></div>';
+  h+='<div class="ladrow"><span class="ladk">Weitere Touren</span><select data-lk="std" aria-label="Ladestandort weitere Touren">'+opts(R0.std)+'</select></div>';
+  document.getElementById("rules").innerHTML=h;
 }
 const SEL=new Set();
 const openTours=()=>TOURS.filter(t=>t.status!=="erledigt"&&t.date>=iso(today)&&tourImPlaner(t)).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.start<b.start?-1:1);
@@ -1382,11 +1404,10 @@ function renderPlan(){try{renderWechsel()}catch(e){}{const z=document.getElement
   else z.hidden=true}}
   try{renderHints()}catch(e){}
   if(!LKW.some(l=>l.id===plan.lkw&&l.sto===plan.start)){const l=LKW.find(x=>x.sto===plan.start&&x.status==="aktiv")||LKW.find(x=>x.sto===plan.start);plan.lkw=l?l.id:"";if(l&&l.verbrauch)document.getElementById("kVerb").value=l.verbrauch}
-  rulesUI();
   const l=lkwOf(plan.lkw);
   document.getElementById("pLkw").innerHTML=LKW.filter(x=>x.sto===plan.start).map(x=>'<option value="'+x.id+'"'+(x.id===plan.lkw?" selected":"")+(x.status&&x.status!=="aktiv"?" disabled":"")+'>'+esc(x.name)+' ('+fmt(lkwCap(x),1)+' t) – '+esc(x.fahrer)+(x.status&&x.status!=="aktiv"?" · "+esc(x.status):"")+'</option>').join("");
   const sv=document.getElementById("planMap");sv.setAttribute("viewBox",VB);
-  const r=planDay(true);plan.res=r;orderTable(r);
+  const r=planDay(true);plan.res=r;rulesUI();orderTable(r);
   if(!r.U.length){document.getElementById("pRes").innerHTML='<div><b>–</b><span>Stopps · erst Lieferscheine scannen</span></div><div><b>–</b><span>km</span></div><div><b>–</b><span>Touren</span></div>';["pSave","pTable","pLeft","planLegend"].forEach(i=>document.getElementById(i).innerHTML="");sv.innerHTML=baseMap()+stoMarks();try{updatePlanMap(r)}catch(e){}renderLive();renderStepper(r);renderRelease();return}
   const b=planDay(false);
   document.getElementById("pRes").innerHTML=stoppKachel(r)+'<div><b>'+fmt(r.km)+' km</b><span>davon '+fmt(r.leer)+' km leer</span></div><div><b>'+r.U.length+(r.U.length===1?' Tour':' Touren')+'</b><span>'+hhmm(r.t0)+'–'+hhmm(r.back.t)+' · '+fmt(r.std,1)+' Std.</span></div>';
@@ -1425,7 +1446,7 @@ function renderPlan(){try{renderWechsel()}catch(e){}{const z=document.getElement
 document.getElementById("towns").innerHTML=Object.keys(TOWNS).sort().map(t=>'<option value="'+t+'">').join("");
 document.getElementById("pStart").innerHTML=STO.map(s=>'<option value="'+s.id+'">Standort '+s.name+' – '+esc(s.adr)+'</option>').join("");
 document.getElementById("otherSto").addEventListener("click",e=>{const g=e.target.closest("[data-gotag]");if(g){e.preventDefault();document.getElementById("pDate").value=g.dataset.gotag;SEL.clear();renderPlan();toast("Liefertag "+deD(g.dataset.gotag)+" eingestellt.");return}const a=e.target.closest("[data-gosto]");if(a){e.preventDefault();const s=document.getElementById("pStart");s.value=a.dataset.gosto;s.onchange({target:s})}});
-document.getElementById("pStart").onchange=e=>{SEL.clear();const old="sto:"+plan.start;plan.start=e.target.value;plan.rules.forEach(r=>{if(r.ort===old)r.ort="sto:"+plan.start});const l=LKW.find(x=>x.sto===plan.start&&x.status==="aktiv")||LKW.find(x=>x.sto===plan.start);plan.lkw=l?l.id:"";if(l&&l.verbrauch)document.getElementById("kVerb").value=l.verbrauch;renderPlan()};
+document.getElementById("pStart").onchange=e=>{SEL.clear();const old="sto:"+plan.start;plan.start=e.target.value;{const R0=plan.rules,nw="sto:"+plan.start;if(R0.std===old)R0.std=nw;for(const x in R0.je)if(R0.je[x]===old||R0.je[x]===nw)delete R0.je[x]}const l=LKW.find(x=>x.sto===plan.start&&x.status==="aktiv")||LKW.find(x=>x.sto===plan.start);plan.lkw=l?l.id:"";if(l&&l.verbrauch)document.getElementById("kVerb").value=l.verbrauch;renderPlan()};
 document.getElementById("pDate").addEventListener("change",()=>{SEL.clear();renderPlan()});
 document.getElementById("pZentral").addEventListener("click",e=>{if(e.target.id==="pZurZentrale"){doLogin("all");refresh()}});
 document.getElementById("stepper").addEventListener("click",e=>{const b=e.target.closest("[data-step]");if(b){const el=document.getElementById("step"+b.dataset.step);if(el)el.scrollIntoView({behavior:"smooth",block:"start"})}});
@@ -1463,10 +1484,11 @@ document.getElementById("pLeft").addEventListener("click",e=>{
 document.getElementById("pLkw").onchange=e=>{plan.lkw=e.target.value;const l=lkwOf(plan.lkw);if(l.verbrauch)document.getElementById("kVerb").value=l.verbrauch;renderPlan()};
 ["kVerb","kMaut","kLohn","kSpeed","kPal1","kPalN","kStartT","kMaxH","kMaxS","kLade"].forEach(id=>document.getElementById(id).addEventListener("change",renderPlan));
 document.getElementById("kDiesel").onchange=e=>{const x=parseFloat(e.target.value);if(x>0){dz.v=x;try{localStorage.setItem("sw_diesel",x)}catch(er){}document.getElementById("dzVal").textContent=fmt(x,2)+" €"}renderPlan()};
-document.getElementById("ruleAdd").onclick=()=>{const m=Math.max(...plan.rules.map(r=>r.ab));plan.rules.push({ab:m+1,ort:"sto:"+plan.start});renderPlan()};
 const rl=document.getElementById("rules");
-rl.addEventListener("change",e=>{const a=e.target.dataset.ra,o=e.target.dataset.ro;if(a!=null)plan.rules[+a].ab=Math.max(1,parseInt(e.target.value)||1);if(o!=null)plan.rules[+o].ort=e.target.value;renderPlan()});
-rl.addEventListener("click",e=>{const b=e.target.closest("[data-rx]");if(b){plan.rules.splice(+b.dataset.rx,1);renderPlan()}});
+rl.addEventListener("change",e=>{const k=e.target.dataset.lk;if(!k)return;const R0=plan.rules,v_=e.target.value;
+  if(k==="std"){R0.std=v_;for(const x in R0.je)if(R0.je[x]===v_)delete R0.je[x]}
+  else if(v_===R0.std)delete R0.je[k];else R0.je[k]=v_;
+  renderPlan()});
 const ot=document.getElementById("orderTable");
 ot.addEventListener("change",e=>{const d=e.target.dataset;
   if(e.target.id==="selAll"){ordersOf(plan.start).forEach(o=>e.target.checked?SEL.add(o.id):SEL.delete(o.id));return renderPlan()}

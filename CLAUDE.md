@@ -74,6 +74,7 @@ Plan:
 - Fahrerwechsel am Tag (Schritt 3): je LKW+Liefertag in localStorage `sw_wechsel`; jeder Fahrer hat eigene Max. Arbeitszeit, Einsatzende = letzter Wechsel + Max. Arbeitszeit. Touren speichern `fahrerFix` (z. B. „A → B (Wechsel 10:00)“).
 - Tourenplaner-Karte: Route wird automatisch (1,5 s nach Änderung) über TomTom berechnet (`planAutoRoute` → `liveRoute`); Edge Function `tomtom` liefert mit `geometrie:true` den Straßenverlauf je Abschnitt (`leg[].points`), Karte zeichnet ihn (`TTS.live.geom`). Ohne neue Funktion: gerade Linien, km trotzdem von TomTom.
 - Handy-Scan: Link `#scan` öffnet den Tourenplaner bei Schritt 1. Auf Touch-Geräten Knopf „📷 Mit Kamera fotografieren“ (`capture=environment`), Fotos werden gesammelt (`FOTOS`) und gemeinsam ausgelesen (`scanFotos`, je 4 Fotos pro Anfrage, mehrseitige Belege möglich). Am PC Knopf „📱 Mit dem Handy scannen“ mit QR-Code. Übernahme gemeinsam über `belegeUebernehmen`.
+- Ladestandort je Tour (Schritt 3): `plan.rules = {std, je:{Tournr: Ort}}`; eine Auswahl je Tour + „Weitere Touren“. Ladeorte: alle Standorte + `WERKE` (Bauzentrum Alpen, hagebaumärkte Kleve, Viersen, Rheinberg, Xanten, Goch; Koordinaten werden einmal per TomTom verortet, `sw_werke_geo`). `ladeFor` versteht weiter das alte Array-Format (für andere Standorte in `standortPlans`).
 - Offen: Lieferscheine (Klärung durch Qadr), Export der Altdaten aus dem Claude-Artefakt.
 
 ## Arbeitsweise
